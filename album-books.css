@@ -1,0 +1,935 @@
+/* 月份书架 / 白色硬壳直角装帧 + 毛玻璃随机色晕 + 优雅舒缓展开动效 */
+.album-shelves { display: grid; grid-template-columns: minmax(0, 1fr); gap: 42px; }
+.shelf-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 22px; }
+.shelf-heading h3 { display: flex; align-items: baseline; gap: 14px; margin: 0; font: 25px/1.2 var(--serif); letter-spacing: 3px; user-select: none; -webkit-user-select: none; }
+.shelf-heading h3 .shelf-heading-title { font: inherit; letter-spacing: inherit; color: inherit; }
+.shelf-heading h3 span:not(.shelf-heading-title), .shelf-heading > span { font: 10px/1.5 var(--sans); letter-spacing: 1px; color: var(--muted); }
+.book-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 22px 14px; padding: 0 0 10px 2px; min-height: 246px; }
+.album-card.album-book { --book-color: #ffffff; --book-ink: #1e1f1c; --spine-w: var(--book-thickness); --book-ease: cubic-bezier(0.22, 1, 0.36, 1); --book-fade-ease: cubic-bezier(0.25, 0.85, 0.35, 1); position: relative; display: block; flex: 0 0 var(--spine-w); width: var(--spine-w); height: 230px; color: var(--book-ink); perspective: 1180px; text-align: left; isolation: isolate; outline-offset: 6px; }
+.album-book::after { content: ''; position: absolute; inset: auto -8px -6px 0; height: 12px; background: #0003; filter: blur(5px); border-radius: 50%; z-index: -1; }
+.book-spine, .book-front {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(150deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.88) 58%, rgba(246, 247, 249, 0.94) 100%);
+  border: 1px solid rgba(28, 29, 27, 0.11);
+  border-radius: 0;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.98), inset -1.5px -1.5px 0 rgba(0, 0, 0, 0.045);
+  overflow: hidden;
+}
+.book-spine {
+  position: absolute; top: 0; bottom: 0; left: 0; width: var(--spine-w); display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 18px 1px 12px; border-radius: 0;
+  background-image: linear-gradient(90deg, rgba(238, 240, 242, 0.92) 0%, rgba(255, 255, 255, 0.96) 22%, rgba(255, 255, 255, 0.96) 78%, rgba(232, 234, 236, 0.92) 100%);
+}
+.book-spine-title { position: relative; z-index: 2; writing-mode: vertical-rl; text-orientation: mixed; max-height: 174px; overflow: hidden; font: 13px/1.15 var(--serif); letter-spacing: 2px; color: var(--book-ink); }
+.book-spine-count { position: relative; z-index: 2; font: 9px/1 var(--sans); letter-spacing: 1px; color: rgba(30, 31, 28, 0.54); }
+/* 星标相册重设计：移除旧小星标，侧封标题改为烫金色，封面右下角加盖黄色圆角星印章（自然裁切在边角）。 */
+.album-book.is-starred .book-spine-title {
+  color: #b58218;
+  background: linear-gradient(180deg, #cf9a24 0%, #9b6b0c 52%, #c9921e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0.5px 0 rgba(255, 246, 206, 0.72));
+}
+.book-star-stamp {
+  position: absolute;
+  right: -22px;
+  bottom: -22px;
+  z-index: 1;
+  width: 92px;
+  height: 92px;
+  color: #e6af20;
+  opacity: 0.78;
+  transform: rotate(-16deg);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  filter: drop-shadow(0 0.5px 0 rgba(255, 244, 200, 0.45));
+}
+.book-star-stamp svg { display: block; width: 100%; height: 100%; }
+.film-star-stamp {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  z-index: 4;
+  width: 34px;
+  height: 34px;
+  color: #e6af20;
+  opacity: 0.92;
+  transform: rotate(-14deg);
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.28));
+}
+.film-star-stamp svg { display: block; width: 100%; height: 100%; }
+.film-card.is-starred .film-card-title { color: #b58218; }
+body.night-mode .film-card.is-starred .film-card-title,
+body.edit-mode .film-card.is-starred .film-card-title { color: #e2b446; }
+
+/* 精选相册（至多 6 本）：无侧封，每个槽位对应一种独立杂志风格（采用容器单位 cqw 随 PC 单行 / 手机两行自适应等比缩放）。 */
+.curated-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+  padding: 0 0 8px 2px;
+}
+.album-card.curated-card {
+  container-type: inline-size;
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  overflow: hidden;
+  border-radius: 0;
+  background: #ffffff;
+  border: 1px solid rgba(28, 29, 27, 0.12);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.07), 0 10px 22px -12px rgba(0, 0, 0, 0.18);
+  isolation: isolate;
+  outline-offset: 4px;
+  text-decoration: none;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.album-card.curated-card:hover,
+.album-card.curated-card:focus-visible {
+  transform: translateY(-4px);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12), 0 16px 30px -12px rgba(0, 0, 0, 0.28);
+}
+.mag-canvas {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  pointer-events: none;
+}
+.mag-canvas img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.album-card.curated-card:hover .mag-canvas img,
+.album-card.curated-card:focus-visible .mag-canvas img { transform: scale(1.035); }
+.mag-photo-empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: #eceae4;
+  color: #8c897f;
+  font: 5cqw/1 var(--sans);
+  letter-spacing: 0.12em;
+}
+.edit-mode .curated-card.is-hidden-album .mag-canvas { opacity: 0.48; filter: grayscale(0.6); }
+
+/* ---------- 风格 1（槽位 1 / 图 1）：极简白框精装杂志 ---------- */
+.mag-1 {
+  background: #ffffff;
+  padding: 6.5cqw 6.2cqw 6.2cqw;
+  gap: 4.5cqw;
+  color: #46423d;
+}
+.mag1-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2cqw;
+  flex: 0 0 auto;
+}
+.mag1-title {
+  display: block;
+  width: 100%;
+  text-align: center;
+  color: #9e9486;
+  font: 700 13.5cqw/1.08 var(--serif);
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mag1-meta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.8cqw;
+  color: #4c4843;
+  font: 600 4.3cqw/1.2 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.mag1-meta i { font-style: normal; opacity: 0.55; }
+.mag1-frame {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background: #efede8;
+}
+
+/* ---------- 风格 2（槽位 2 / 图 2）：暖米色美术馆海报杂志 ---------- */
+.mag-2 {
+  background: #e9e5dc;
+  color: #262520;
+  padding: 4.2cqw 5.5cqw 4.8cqw;
+}
+.mag2-top {
+  display: block;
+  text-align: right;
+  font: 500 3.7cqw/1.3 var(--sans);
+  letter-spacing: 0.08em;
+  color: #5b584f;
+  padding-bottom: 1.8cqw;
+  border-bottom: 1px solid rgba(38, 37, 32, 0.42);
+}
+.mag2-head {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4cqw;
+  padding: 3.4cqw 0 3.2cqw;
+  border-bottom: 1px solid rgba(38, 37, 32, 0.42);
+}
+.mag2-sub {
+  font: 500 4.2cqw/1.2 var(--serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4b4942;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mag2-title {
+  font: 600 12.2cqw/1.1 var(--serif);
+  letter-spacing: 0.04em;
+  color: #201f1b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mag2-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 31% minmax(0, 1fr);
+  gap: 4.2cqw;
+  padding: 4.4cqw 0;
+}
+.mag2-aside {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
+  color: #3d3b35;
+}
+.mag2-desc {
+  font: 400 4.2cqw/1.45 var(--serif);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+.mag2-tag {
+  font: 600 3.8cqw/1.2 var(--sans);
+  letter-spacing: 0.1em;
+  color: #6b685e;
+}
+.mag2-frame {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: #dbd6ca;
+}
+.mag2-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3cqw;
+  padding-top: 2.8cqw;
+  border-top: 1px solid rgba(38, 37, 32, 0.42);
+}
+.mag2-date-box {
+  display: inline-block;
+  padding: 1.3cqw 2.4cqw;
+  border: 1px solid rgba(38, 37, 32, 0.62);
+  font: 600 4cqw/1.15 var(--sans);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.mag2-colophon {
+  font: 400 3.5cqw/1.3 var(--sans);
+  letter-spacing: 0.05em;
+  text-align: right;
+  color: #5b584f;
+  white-space: nowrap;
+}
+
+/* ---------- 风格 3（槽位 3 / 图 3）：高定白顶对比衬线杂志 ---------- */
+.mag-3 {
+  background: #ffffff;
+  color: #141414;
+  padding: 4cqw 5.5cqw 4cqw;
+  gap: 2.6cqw;
+}
+.mag3-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 0 auto;
+}
+.mag3-diamond {
+  font-size: 6cqw;
+  line-height: 0.9;
+  color: #141414;
+  margin-bottom: 1cqw;
+}
+.mag3-title {
+  display: block;
+  width: 100%;
+  text-align: center;
+  font: 700 14.2cqw/1.04 var(--serif);
+  letter-spacing: 0.08em;
+  color: #111111;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mag3-ears {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 1.5cqw;
+  font: 500 3.5cqw/1.2 var(--sans);
+  letter-spacing: 0.08em;
+  color: #666666;
+  text-transform: uppercase;
+}
+.mag3-ears span:last-child {
+  max-width: 58%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mag3-quote {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.6cqw 8cqw;
+  min-height: 11cqw;
+  flex: 0 0 auto;
+}
+.mag3-desc {
+  text-align: center;
+  font: 500 4.6cqw/1.36 var(--serif);
+  color: #242424;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.mag3-x {
+  position: absolute;
+  font: 700 5.5cqw/1 var(--sans);
+  color: #181818;
+}
+.mag3-x.is-l { left: 1.5cqw; top: 0.8cqw; }
+.mag3-x.is-r { right: 1.5cqw; bottom: 0.8cqw; }
+.mag3-frame {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background: #ececec;
+}
+.mag3-overlay-bar {
+  position: absolute;
+  top: 2.2cqw;
+  left: 3cqw;
+  right: 3cqw;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  font: 500 3.5cqw/1.1 var(--sans);
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.84);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  text-transform: uppercase;
+}
+.mag3-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3cqw;
+  flex: 0 0 auto;
+  font: 500 4.1cqw/1.2 var(--serif);
+  color: #222222;
+}
+.mag3-credit {
+  font-size: 3.6cqw;
+  color: #555555;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 风格 4（槽位 4 / 图 4）：瑞士灰底竖排黑标 + 多图错落拼贴 ---------- */
+.mag-4 {
+  background: #d5d7da;
+  color: #111214;
+  display: grid;
+  grid-template-columns: 18.5cqw minmax(0, 1fr);
+  gap: 3.5cqw;
+  padding: 4.2cqw 4.2cqw 4.2cqw 3.4cqw;
+}
+.mag4-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  gap: 2.2cqw;
+}
+.mag4-no {
+  font: 700 3.6cqw/1 var(--sans);
+  letter-spacing: 0.08em;
+  color: #404246;
+}
+.mag4-title {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font: 800 10.6cqw/1.05 var(--serif);
+  letter-spacing: 0.08em;
+  color: #101113;
+  max-height: 66%;
+  overflow: hidden;
+}
+.mag4-rail-line {
+  width: 1.5px;
+  flex: 1 1 auto;
+  min-height: 6cqw;
+  background: #141517;
+}
+.mag4-date {
+  font: 700 4.2cqw/1.1 var(--sans);
+  letter-spacing: 0.02em;
+  color: #101113;
+  padding-bottom: 1.2cqw;
+  border-bottom: 1.5px solid #141517;
+  white-space: nowrap;
+}
+.mag4-collage {
+  display: grid;
+  grid-template-rows: 41% auto minmax(0, 1fr);
+  gap: 3cqw;
+  min-height: 0;
+}
+.mag4-shot-top {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  background: #b9bcc0;
+}
+.mag4-shot-top > img { width: 100%; height: 100%; object-fit: cover; }
+.mag4-chip {
+  position: absolute;
+  top: 4cqw;
+  right: -1.8cqw;
+  width: 22cqw;
+  height: 15cqw;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.34);
+  transform: rotate(6deg);
+}
+.mag4-mid {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  min-height: 9cqw;
+  gap: 1.4cqw;
+  padding: 0.5cqw 0;
+}
+.mag4-desc {
+  max-width: 92%;
+  text-align: right;
+  font: 400 3.9cqw/1.34 var(--serif);
+  color: #36383c;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.mag4-dot { font-size: 3.6cqw; line-height: 1; color: #161719; }
+.mag4-shot-bottom {
+  display: grid;
+  grid-template-columns: 23% minmax(0, 1fr);
+  gap: 3cqw;
+  min-height: 0;
+  align-items: end;
+}
+.mag4-strip {
+  height: 68%;
+  overflow: hidden;
+  margin-bottom: 4cqw;
+  background: #1b2220;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+.mag4-shot-sub {
+  height: 100%;
+  overflow: hidden;
+  background: #b9bcc0;
+}
+
+/* ---------- 风格 5（槽位 5 / 图 5）：潮流生活志（红旗黑标 + 圆圈期号 + 亮黄叠字 + 章节黑条 + 条码） ---------- */
+.mag-5 {
+  background: #ffffff;
+  color: #141414;
+  padding: 4.4cqw 4.5cqw 3.8cqw;
+  gap: 2.4cqw;
+}
+.mag5-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 2.5cqw;
+  flex: 0 0 auto;
+}
+.mag5-brand {
+  position: relative;
+  min-width: 0;
+  padding-top: 3.8cqw;
+}
+.mag5-flag {
+  position: absolute;
+  top: 0;
+  left: 1.4cqw;
+  width: 0;
+  height: 0;
+  border-top: 2.2cqw solid transparent;
+  border-bottom: 2.2cqw solid transparent;
+  border-left: 5cqw solid #d9382c;
+}
+.mag5-title {
+  display: block;
+  font: 800 12cqw/1.05 var(--sans);
+  letter-spacing: -0.02em;
+  color: #111111;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.mag5-vol-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.2cqw;
+  flex-shrink: 0;
+}
+.mag5-vol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 15.5cqw;
+  height: 15.5cqw;
+  border-radius: 50%;
+  border: 1.2px solid #141414;
+  line-height: 1;
+}
+.mag5-vol i { font: 600 3.2cqw/1 var(--sans); font-style: normal; }
+.mag5-vol b { font: 800 5.6cqw/1.05 var(--sans); }
+.mag5-date {
+  font: 700 3.6cqw/1.1 var(--sans);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.mag5-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 1cqw 7.2cqw 2cqw 5.5cqw;
+}
+.mag5-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #e9e9e6;
+}
+.mag5-yellow {
+  position: absolute;
+  left: -4.5cqw;
+  right: -4.5cqw;
+  z-index: 2;
+  text-align: center;
+  color: #f3bc16;
+  font: 900 10.5cqw/0.95 var(--sans);
+  letter-spacing: 0.14em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.mag5-yellow-top { top: 6%; }
+.mag5-yellow-bot { bottom: -4.5%; }
+.mag5-chapters {
+  position: absolute;
+  left: -5.5cqw;
+  top: 40%;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2cqw;
+  max-width: 78%;
+}
+.mag5-chapters span {
+  display: inline-block;
+  padding: 1.1cqw 2.4cqw;
+  background: #141414;
+  color: #ffffff;
+  font: 600 3.6cqw/1.2 var(--sans);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.mag5-barcode {
+  position: absolute;
+  right: -6.8cqw;
+  bottom: 4%;
+  width: 5.5cqw;
+  height: 22cqw;
+  fill: #1a1a1a;
+}
+.mag5-foot {
+  display: block;
+  text-align: center;
+  font: 700 4.6cqw/1.25 var(--serif);
+  letter-spacing: 0.18em;
+  color: #141414;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-top: 1cqw;
+}
+
+/* ---------- 风格 6（槽位 6 / 图 6）：猩红刊头满幅高定时尚封面 ---------- */
+.mag-6 {
+  position: relative;
+  background: #1d1e20;
+  color: #ffffff;
+}
+.mag6-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+.mag6-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(0, 0, 0, 0.04) 24%, rgba(0, 0, 0, 0.12) 62%, rgba(0, 0, 0, 0.54) 100%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.34) 0%, transparent 56%);
+}
+.mag6-title {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  padding: 3cqw 3.5cqw 0;
+  text-align: center;
+  color: #df1f22;
+  font: 800 17.5cqw/0.96 var(--serif);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.38), 0 3px 12px rgba(0, 0, 0, 0.34);
+}
+.mag6-col {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 58%;
+  padding: 4cqw 0 5.5cqw 5.5cqw;
+}
+.mag6-kicker {
+  font: 700 3.9cqw/1.35 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+.mag6-desc {
+  font: 500 4.3cqw/1.4 var(--serif);
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.mag6-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 1cqw;
+}
+.mag6-date {
+  font: 700 5.8cqw/1.1 var(--serif);
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.68);
+}
+.mag6-count {
+  font: 600 3.7cqw/1.2 var(--sans);
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.84);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+.book-front { position: absolute; left: calc(var(--spine-w) - 1px); top: 0; display: flex; flex-direction: column; width: 210px; height: 230px; padding: 22px 18px 16px 25px; border-radius: 0; transform-origin: left center; transform: rotateY(84deg); opacity: 0; transition: transform 640ms var(--book-ease), opacity 420ms var(--book-fade-ease), box-shadow 640ms var(--book-ease); pointer-events: none; }
+/* 硬壳精装书脊压槽（参考 p1 左侧凹槽细节） */
+.book-front::before {
+  content: ''; position: absolute; left: 10px; top: 0; bottom: 0; width: 3px; z-index: 2; pointer-events: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.10) 0%, rgba(0, 0, 0, 0.025) 48%, rgba(255, 255, 255, 0.92) 100%);
+}
+/* 毛玻璃色彩漫射层：随机分布的柔光色团经高斯散射与磨砂颗粒叠加在纯白硬壳表面。 */
+.book-front::after, .book-spine::after {
+  content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-size: 100% 100%; background-repeat: no-repeat; mix-blend-mode: normal;
+}
+.book-front::after { background-image: var(--book-wash, none); }
+.book-spine::after { background-image: var(--spine-wash, none); }
+/* 预览长方框尺寸不变，强化硬壳模切内凹框质感 */
+.book-window { position: relative; z-index: 1; display: grid; place-items: center; flex: 0 0 auto; width: 100%; height: 102px; min-width: 0; min-height: 0; overflow: hidden; background: #efeee9; border: 1px solid rgba(0, 0, 0, 0.16); border-radius: 0; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.96); isolation: isolate; }
+.book-window::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; box-shadow: inset 2px 3px 5px rgba(0, 0, 0, 0.34), inset -1px -1px 2px rgba(255, 255, 255, 0.72); }
+.book-window img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover; object-position: center; }
+.book-empty { color: #8c8b85; font: 7px/1.5 var(--sans); letter-spacing: 1px; }
+.book-title { position: relative; z-index: 2; margin-top: 17px; font: 17px/1.5 var(--serif); color: var(--book-ink); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.book-edition { position: relative; z-index: 2; display: flex; justify-content: space-between; gap: 6px; margin-top: auto; font: 7px/1.4 var(--sans); letter-spacing: .7px; color: rgba(30, 31, 28, 0.56); }
+.book-edition > span { white-space: nowrap; }
+.album-book.is-folded.is-open, .album-book.is-folded.is-book-center { z-index: 20; }
+.album-book.is-folded.is-open .book-front:not(.book-back), .album-book.is-folded.is-book-center .book-front:not(.book-back) { transform: rotateY(0deg); opacity: 1; pointer-events: auto; }
+.album-book.is-folded.is-open-left .book-front:not(.book-back) { left: auto; right: calc(100% - 1px); transform-origin: right center; transform: rotateY(0deg); }
+@media(max-width:760px) {
+  .album-shelves { gap: 30px; }
+  .book-row { gap: 16px 10px; min-height: 206px; padding-right: 0; }
+  .album-card.album-book { --spine-w: min(var(--book-thickness), 54px); --front-w: min(160px, calc(100vw - 44px - var(--spine-w))); height: 195px; }
+  .book-front { width: var(--front-w); height: 195px; padding: 18px 12px 13px 20px; }
+  .book-window { height: 80px; }
+  .book-title { font-size: 14px; margin-top: 12px; }
+  .book-spine-title { max-height: 142px; font-size: 12px; }
+  .book-star-stamp { right: -17px; bottom: -17px; width: 72px; height: 72px; }
+  .film-star-stamp { width: 28px; height: 28px; right: 2px; bottom: 2px; }
+  .curated-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0 0 6px; }
+  .book-edition { font-size: 6px; flex-wrap: wrap; }
+}
+@media(prefers-reduced-motion:reduce) { .book-front, .album-card.curated-card, .mag-canvas img { transition: none; } .album-card.curated-card:hover, .album-card.curated-card:hover .mag-canvas img { transform: none; } }
+
+/* 书册交互状态机：
+   1) 未展开态预选（.is-peek）：以正视视角沿视线方向直出，中心锚定不变、两侧书脊 UI 保持不变，预选书脊对称变高变宽并附双侧前探投影；
+   2) 首次点击展开（.is-fanned / .is-book-center）：以当前相册为中心分配真实 Flex 槽宽，左右各最多 2 本折叠相册向内倾斜展开（遇主页常开相册即阻断），其余密集相册自动换行并经 FLIP 平滑落位；
+   3) 已展开态再次点击：进入相册详情页。 */
+.book-row { position: relative; perspective: 1500px; }
+.book-row-break { flex-basis: 100%; height: 0; margin: -11px 0; pointer-events: none; }
+@media(max-width:760px) { .book-row-break { margin: -8px 0; } }
+.book-row .album-book {
+  --peek-sx: 1;
+  --peek-sy: 1;
+  transform-origin: center center;
+  transform:
+    translate3d(
+      var(--flip-x, 0px),
+      calc(var(--flip-y, 0px) + var(--fan-lift, 0px)),
+      var(--fan-depth, 0px)
+    )
+    scale(var(--peek-sx, 1), var(--peek-sy, 1));
+  transition: transform 620ms var(--book-ease);
+}
+/* 中心展开与左右倾斜相册采用真实 Flex 槽宽，彻底杜绝挤压与重叠，放不下的后续相册自然换行。 */
+.book-row.is-fanned .album-book.is-folded.is-book-center,
+.book-row.is-fanned .album-book.is-folded.is-book-left,
+.book-row.is-fanned .album-book.is-folded.is-book-right {
+  flex-basis: var(--slot-w, var(--spine-w));
+  width: var(--slot-w, var(--spine-w));
+}
+/* 鼠标预选中未展开相册：正视视角向前抽出（纯中心对称放大变高变宽，不向左上偏移，封面保持收起、两侧书脊保持不变）。 */
+.book-row .album-book.is-folded.is-peek {
+  --peek-sx: 1.15;
+  --peek-sy: 1.10;
+  z-index: 9;
+  transition: transform 320ms var(--book-ease);
+}
+.book-row.is-fanned .album-book.is-folded.is-peek:not(.is-book-center) {
+  --peek-sx: 1.08;
+  --peek-sy: 1.05;
+}
+.book-row .album-book.is-folded.is-peek .book-spine {
+  box-shadow:
+    -5px 8px 16px -4px rgba(0, 0, 0, 0.22),
+    5px 8px 16px -4px rgba(0, 0, 0, 0.22),
+    0 14px 24px -6px rgba(0, 0, 0, 0.24),
+    inset 1px 1px 0 rgba(255, 255, 255, 1),
+    inset -1.5px -1px 0 rgba(0, 0, 0, 0.06);
+}
+.book-row .album-book.is-folded.is-peek::after {
+  transform: scaleX(0.24) translateY(5px);
+  opacity: 0.9;
+  filter: blur(5px);
+}
+/* 仅中心与两侧核心倾斜相册展开封面；被主页常开相册阻挡或超出左右各 2 本范围的相册保持直立收起。 */
+.book-row.is-fanned .album-book.is-folded.is-book-center .book-front:not(.book-back),
+.book-row.is-fanned .album-book.is-folded.is-book-left .book-front:not(.book-back) {
+  transform: rotateY(var(--fan-angle, 84deg));
+  opacity: var(--fan-opacity, 0);
+  pointer-events: auto;
+  box-shadow: 5px 6px 12px #0002, inset 3px 0 5px #0002;
+}
+@media(hover: hover) {
+  .book-row.is-fanned .album-book.is-folded.is-open:hover {
+    --peek-sx: 1.015;
+    --peek-sy: 1.015;
+    transition: transform 320ms var(--book-ease);
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .book-row .album-book {
+    transform: none;
+    transition: none;
+  }
+}
+
+.month-shelf { min-width: 0; scroll-margin-top: 112px; }
+/* 右侧折叠书册在真实槽宽内：书脊贴右缘、后封面紧贴书脊左侧向内倾斜，.book-back 常驻 flex 隐藏态保证开合平滑过渡。 */
+.book-row.is-fanned .album-book.is-folded.is-book-right { transform-style: preserve-3d; }
+.album-book .book-back {
+  display: flex;
+  left: auto;
+  right: calc(var(--spine-w) - 1px);
+  transform-origin: right center;
+  transform: rotateY(-84deg);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 640ms var(--book-ease), opacity 420ms var(--book-fade-ease), box-shadow 640ms var(--book-ease), visibility 0s linear 420ms;
+}
+.album-book .book-back::before {
+  left: auto;
+  right: 10px;
+  background: linear-gradient(270deg, rgba(0, 0, 0, 0.10) 0%, rgba(0, 0, 0, 0.025) 48%, rgba(255, 255, 255, 0.92) 100%);
+}
+.book-row.is-fanned .album-book.is-folded:not(.is-book-right) .book-back { visibility: hidden; pointer-events: none; }
+.book-row.is-fanned .album-book.is-folded.is-book-right .book-front:not(.book-back) { visibility: hidden; pointer-events: none; }
+.book-row.is-fanned .album-book.is-folded.is-book-right .book-back {
+  visibility: visible;
+  pointer-events: auto;
+  transform: rotateY(var(--fan-angle, -84deg));
+  opacity: var(--fan-opacity, 0);
+  box-shadow: 5px 6px 12px #0002, inset 3px 0 5px #0002;
+  transition: transform 640ms var(--book-ease), opacity 420ms var(--book-fade-ease), box-shadow 640ms var(--book-ease), visibility 0s;
+}
+.book-row.is-fanned .album-book.is-folded.is-book-right .book-spine {
+  left: auto;
+  right: 0;
+  transform-origin: left center;
+  transform: rotateY(var(--spine-angle));
+  backface-visibility: hidden;
+}
+.book-spine { transition: transform 620ms var(--book-ease); }
+
+/* 单册独立控制主页折叠/展开：.is-unfolded 常开封面，.is-folded 默认仅露书脊。 */
+.book-row.is-sparse:not(.has-folded) { gap: 22px 20px; }
+.album-book.is-unfolded { flex-basis: calc(var(--spine-w) + var(--front-w)); width: calc(var(--spine-w) + var(--front-w)); max-width: 100%; }
+.album-book.is-unfolded .book-spine { width: var(--spine-w); }
+.album-book.is-unfolded .book-front:not(.book-back) { left: calc(var(--spine-w) - 1px); transform: none; opacity: 1; pointer-events: auto; }
+@media(prefers-reduced-motion:reduce) { .book-spine { transition: none; } }
+
+/* 阴影：统一光源在左上方，所有投影落向右下；采用舒缓长尾曲线与纯 GPU 合成变换，避免生硬突跳。 */
+.album-book { --front-w: 210px; --shadow-ease: cubic-bezier(0.22, 1, 0.36, 1); }
+.album-book::after {
+  inset: auto auto -8px 1px;
+  width: calc(var(--spine-w) + var(--front-w));
+  height: 15px;
+  background: radial-gradient(farthest-side at 30% 50%, #00000044, #00000012 72%, #0000);
+  filter: blur(4px);
+  border-radius: 50%;
+  transform-origin: left center;
+  transform: scaleX(0.18) translateY(-2px);
+  opacity: 0.72;
+  transition: transform 520ms var(--shadow-ease), opacity 460ms ease, filter 460ms ease;
+}
+.album-book .book-spine { box-shadow: 1px 2px 3px rgba(0, 0, 0, 0.12), inset 1px 1px 0 rgba(255, 255, 255, 0.96), inset -2px 0 3px rgba(0, 0, 0, 0.07); transition: transform 620ms var(--shadow-ease), box-shadow 420ms ease; }
+.album-book .book-front { box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.98), inset -1.5px -1.5px 0 rgba(0, 0, 0, 0.05); transition: transform 640ms var(--shadow-ease), opacity 420ms var(--book-fade-ease), box-shadow 640ms var(--shadow-ease); }
+
+.album-book.is-folded.is-open, .album-book.is-folded.is-book-center { --picked: 1; }
+.album-book.is-folded.is-open::after, .album-book.is-folded.is-book-center::after {
+  transform: scaleX(1) translateY(1px);
+  opacity: 0.96;
+}
+.album-book.is-folded.is-open .book-spine, .album-book.is-folded.is-book-center .book-spine { box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.96), inset -2px 0 3px rgba(0, 0, 0, 0.07); }
+.album-book.is-folded.is-open .book-front:not(.book-back),
+.book-row.is-fanned .album-book.is-folded.is-book-center .book-front:not(.book-back) {
+  box-shadow: 1px 1px 1px rgba(0, 0, 0, 0.11), 4px 6px 10px -2px rgba(0, 0, 0, 0.14), 14px 18px 28px -10px rgba(0, 0, 0, 0.20), inset 1px 1px 0 rgba(255, 255, 255, 0.98), inset -1.5px -1.5px 0 rgba(0, 0, 0, 0.06);
+}
+/* 展开中非中心的折叠书册只保留轻微投影，避免整排堆叠成一片灰。 */
+.book-row.is-fanned .album-book.is-folded:not(.is-book-center) .book-front { box-shadow: 3px 4px 8px -2px #0000001c, inset 1px 1px 0 rgba(255, 255, 255, 0.98); }
+.book-row.is-fanned .album-book.is-folded.is-book-left::after { width: var(--slot-w, calc(var(--spine-w) + var(--front-w))); transform: scaleX(0.92) translateY(0px); opacity: 0.56; }
+.book-row.is-fanned .album-book.is-folded.is-book-right::after { left: auto; right: 1px; transform-origin: right center; width: var(--slot-w, calc(var(--spine-w) + var(--front-w))); transform: scaleX(0.92) translateY(0px); opacity: 0.56; }
+.book-row.is-fanned .album-book.is-folded:not(.is-book-center):not(.is-book-left):not(.is-book-right):not(.is-peek)::after { transform: scaleX(0.18) translateY(-2px); opacity: 0.65; }
+
+/* 常开封面画册（默认少册或手动设为展开）：用整体轮廓阴影，悬停时舒缓轻浮、阴影渐柔。 */
+.album-book.is-unfolded { filter: drop-shadow(1px 2px 3px rgba(0, 0, 0, 0.14)); transition: filter 580ms ease, transform 580ms var(--shadow-ease); }
+.album-book.is-unfolded::after { display: none; }
+.album-book.is-unfolded .book-spine { box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.98), inset -2px 0 3px rgba(0, 0, 0, 0.07); }
+.album-book.is-unfolded .book-front { box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.98), inset -1.5px -1.5px 0 rgba(0, 0, 0, 0.05); }
+.album-book.is-unfolded:hover, .album-book.is-unfolded:focus, .album-book.is-unfolded.is-open {
+  transform: translate3d(var(--flip-x, 0px), calc(var(--flip-y, 0px) - 5px), 0); filter: drop-shadow(2px 3px 2px rgba(0, 0, 0, 0.12)) drop-shadow(8px 14px 18px rgba(0, 0, 0, 0.17));
+}
+/* 隐藏批量展开态：点击分类大标题或月份标题后，同排折叠相册同步展开为完整平面封面并自然换行，可直接点击进入。 */
+.book-row.is-all-expanded { gap: 22px 20px; }
+.book-row.is-all-expanded .album-book.is-folded {
+  flex-basis: calc(var(--spine-w) + var(--front-w));
+  width: calc(var(--spine-w) + var(--front-w));
+  max-width: 100%;
+  filter: drop-shadow(1px 2px 3px rgba(0, 0, 0, 0.14));
+  transition: filter 580ms ease, transform 620ms var(--book-ease);
+}
+.book-row.is-all-expanded .album-book.is-folded::after { display: none; }
+.book-row.is-all-expanded .album-book.is-folded .book-spine {
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.98), inset -2px 0 3px rgba(0, 0, 0, 0.07);
+}
+.book-row.is-all-expanded .album-book.is-folded .book-front:not(.book-back) {
+  left: calc(var(--spine-w) - 1px);
+  transform: rotateY(0deg);
+  opacity: 1;
+  pointer-events: auto;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.98), inset -1.5px -1.5px 0 rgba(0, 0, 0, 0.05);
+}
+.book-row.is-all-expanded .album-book.is-folded:hover,
+.book-row.is-all-expanded .album-book.is-folded:focus {
+  transform: translate3d(var(--flip-x, 0px), calc(var(--flip-y, 0px) - 5px), 0);
+  filter: drop-shadow(2px 3px 2px rgba(0, 0, 0, 0.12)) drop-shadow(8px 14px 18px rgba(0, 0, 0, 0.17));
+}
+.section-title-row.is-albums-hero .section-title { user-select: none; -webkit-user-select: none; }
+@media(max-width:760px) {
+  .album-book { --front-w: min(160px, calc(100vw - 44px - var(--spine-w))); }
+  .book-row.is-all-expanded { gap: 16px 14px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .album-book::after, .album-book .book-spine, .album-book .book-front, .album-book.is-unfolded, .book-row.is-all-expanded .album-book.is-folded { transition: none; }
+  .album-book.is-unfolded:hover, .album-book.is-unfolded:focus, .album-book.is-unfolded.is-open, .book-row.is-all-expanded .album-book.is-folded:hover, .book-row.is-all-expanded .album-book.is-folded:focus { transform: none; }
+}

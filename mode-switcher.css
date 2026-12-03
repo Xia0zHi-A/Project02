@@ -1,0 +1,191 @@
+/* Button 29 inspired day / edit / night control; native CSS, no external runtime.
+   动画参数取自参考页的 Webflow 交互：统一 inOutQuart 600ms；光晕 670ms 略慢于滑块形成拖尾；
+   月面在原位淡入覆盖太阳；云层整体下沉，回到日间时延后 200ms 升起；前后两层云以 9s / 5s 往复漂移。
+   按 44px 高度（参考 59px）等比缩放。尺寸与交互逻辑不变。 */
+body.night-mode { --paper:#191a1b; --frame:#262829; --ink:#eeeee9; --muted:#a3a5a2; --line:#71746e; --faint:#3b3e3b; color-scheme:dark; }
+.mode-switcher {
+  --mode-index:0; --mode-step:43px; --mode-knob:36px; --mode-nudge:0px;
+  --mode-ease:cubic-bezier(.76,0,.24,1);
+  --mode-time:600ms;
+  position:relative; isolation:isolate; display:flex; flex:0 0 auto; width:132px; height:44px; padding:4px;
+  border:1.5px solid #fff; border-radius:999px; background:#275dff;
+  box-shadow:0 6px 14px #0002,inset 1.5px 3px 3px 1.5px #02014480,inset -1.5px -1.5px 1.5px #01005980;
+  transition:background-color var(--mode-time) var(--mode-ease),box-shadow var(--mode-time) var(--mode-ease);
+}
+.mode-switcher[data-mode='edit'] { --mode-index:1; background:#6c716e; box-shadow:0 6px 14px #0002,inset 1.5px 3px 3px 1.5px #1c1f1d70,inset -1.5px -1.5px 1.5px #1c1f1d70; }
+.mode-switcher[data-mode='night'] { --mode-index:2; background:#363636; box-shadow:0 6px 14px #0003,inset 1.5px 3px 3px 1.5px #0008,inset -1.5px -1.5px 1.5px #0008; }
+
+/* 悬停时滑块向目标选项轻推 2px，提示可切换方向。 */
+.mode-switcher:has(.mode-option:nth-of-type(1):hover) { --mode-nudge:calc((0 - var(--mode-index)) * 2px); }
+.mode-switcher:has(.mode-option:nth-of-type(2):hover) { --mode-nudge:calc((1 - var(--mode-index)) * 2px); }
+.mode-switcher:has(.mode-option:nth-of-type(3):hover) { --mode-nudge:calc((2 - var(--mode-index)) * 2px); }
+
+.mode-scenery { position:absolute; inset:0; border-radius:inherit; overflow:hidden; z-index:-2; }
+/* 光晕：三个 20% 浅灰同心圆（88 / 117 / 146px），screen 叠加，中心对齐滑块。 */
+.mode-scenery::before {
+  content:''; position:absolute; top:50%; left:calc(4px + var(--mode-knob) / 2 - 73px); width:146px; height:146px; margin-top:-73px; border-radius:50%;
+  mix-blend-mode:screen;
+  background:radial-gradient(circle,#d9d9d97d 0 30.1%,#d9d9d95c 30.3% 40%,#d9d9d933 40.2% 50%,transparent 50.2%);
+  transform:translateX(calc(var(--mode-index) * var(--mode-step) + var(--mode-nudge)));
+  transition:transform 670ms var(--mode-ease),opacity var(--mode-time) var(--mode-ease);
+}
+.mode-switcher[data-mode='edit'] .mode-scenery::before { opacity:.7; }
+.mode-switcher[data-mode='night'] .mode-scenery::before { opacity:.55; }
+
+/* 云层：一排向右升高的圆弧组成的云带；后层半透明、高 7px。 */
+.mode-clouds {
+  --cloud:radial-gradient(circle at 10% 87%,#d9d9d9 0 18.7px,transparent 19.2px),radial-gradient(circle at 23% 94%,#d9d9d9 0 18.7px,transparent 19.2px),radial-gradient(circle at 36% 90%,#d9d9d9 0 18.7px,transparent 19.2px),radial-gradient(circle at 49% 85%,#d9d9d9 0 18.7px,transparent 19.2px),radial-gradient(circle at 62% 81%,#d9d9d9 0 18.7px,transparent 19.2px),radial-gradient(circle at 76% 71%,#d9d9d9 0 18.7px,transparent 19.2px),radial-gradient(circle at 90% 46%,#d9d9d9 0 18.7px,transparent 19.2px),linear-gradient(#d9d9d9,#d9d9d9) 0 100%/100% 34% no-repeat;
+  position:absolute; left:-26px; top:10px; width:184px; height:67px;
+  transform:translateY(0); transition:transform var(--mode-time) var(--mode-ease) 200ms;
+}
+.mode-clouds::before, .mode-clouds::after { content:''; position:absolute; inset:0; background:var(--cloud); }
+.mode-clouds::before { top:-7px; bottom:7px; opacity:.5; animation:mode-cloud-drift 5s ease-in-out infinite alternate; }
+.mode-clouds::after { animation:mode-cloud-drift 9s ease-in-out infinite alternate; }
+@keyframes mode-cloud-drift { from { transform:translateX(15px); } to { transform:translateX(-13px); } }
+.mode-switcher[data-mode='edit'] .mode-clouds { transform:translateY(20px); transition-delay:0ms; }
+.mode-switcher[data-mode='night'] .mode-clouds { transform:translateY(39px); transition-delay:0ms; }
+
+/* 星点：夜间淡入并错相位闪烁。 */
+.mode-stars { position:absolute; inset:0; font-size:0; color:transparent; opacity:0; transition:opacity var(--mode-time) var(--mode-ease); }
+.mode-stars::before, .mode-stars::after { content:''; position:absolute; inset:0; }
+.mode-stars::before { background:radial-gradient(circle at 14% 30%,#fff 0 1.1px,transparent 1.6px),radial-gradient(circle at 30% 68%,#fff 0 .8px,transparent 1.3px),radial-gradient(circle at 47% 22%,#fff 0 1px,transparent 1.5px),radial-gradient(circle at 60% 74%,#fff 0 .7px,transparent 1.2px); }
+.mode-stars::after { background:radial-gradient(circle at 22% 52%,#fff 0 .7px,transparent 1.2px),radial-gradient(circle at 39% 40%,#fff 0 1.2px,transparent 1.7px),radial-gradient(circle at 54% 54%,#fff 0 .8px,transparent 1.3px),radial-gradient(circle at 8% 70%,#fff 0 .8px,transparent 1.3px); }
+.mode-switcher[data-mode='night'] .mode-stars { opacity:1; }
+.mode-switcher[data-mode='night'] .mode-stars::before { animation:mode-twinkle 3.2s ease-in-out 700ms infinite; }
+.mode-switcher[data-mode='night'] .mode-stars::after { animation:mode-twinkle 2.6s ease-in-out 1.5s infinite reverse; }
+@keyframes mode-twinkle { 0%,100% { opacity:1; } 50% { opacity:.35; } }
+
+/* 滑块：金色太阳为底，编辑白球与带坑灰色月面在原位淡入覆盖。 */
+.mode-indicator {
+  position:absolute; top:4px; left:4px; width:var(--mode-knob); height:34px; border-radius:50%; overflow:hidden; z-index:-1;
+  background:#ffd700;
+  box-shadow:3px 6px 5px #0003,inset 0 1px 1px #fff1a6,inset 0 -2px 1px #0004;
+  transform:translateX(calc(var(--mode-index) * var(--mode-step) + var(--mode-nudge)));
+  transition:transform var(--mode-time) var(--mode-ease),box-shadow var(--mode-time) var(--mode-ease);
+}
+.mode-indicator::before, .mode-indicator::after { content:''; position:absolute; inset:0; border-radius:50%; opacity:0; transition:opacity 500ms var(--mode-ease); }
+.mode-indicator::before { background:#f1f1ee; box-shadow:inset 0 1px 1px #fff,inset 0 -2px 1px #0003; }
+.mode-indicator::after {
+  background:radial-gradient(circle at 54% 28%,#525252 0 3.6px,transparent 4px),radial-gradient(circle at 77% 49%,#525252 0 2.5px,transparent 2.9px),radial-gradient(circle at 27% 45%,#525252 0 1.8px,transparent 2.2px),radial-gradient(circle at 47% 73%,#525252 0 1.8px,transparent 2.2px),#9d9d9d;
+  box-shadow:inset 0 1px 1px #a2a2a2,inset 0 -2px 1px #0004;
+}
+.mode-switcher[data-mode='edit'] .mode-indicator::before { opacity:1; }
+.mode-switcher[data-mode='night'] .mode-indicator { box-shadow:0 0 0 #0000,inset 0 1px 1px #a2a2a2,inset 0 -2px 1px #0004; }
+.mode-switcher[data-mode='night'] .mode-indicator::after { opacity:1; }
+
+/* 图标：轨道上为白色；位于滑块上的当前图标为深色。 */
+.mode-option, .mode-switcher .edit-switch { position:relative; display:grid; place-items:center; width:42px; min-width:0; height:34px; min-height:34px; padding:7px; border:0; background:transparent; color:#fff; transition:color var(--mode-time) var(--mode-ease); }
+.mode-option svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; transition:transform var(--mode-time) var(--mode-ease); }
+.mode-option:active svg { transform:scale(.9); transition-duration:120ms; }
+.mode-switcher[data-mode='day'] [data-theme='day'] { color:#5c4300; }
+.mode-switcher[data-mode='day'] [data-theme='day'] svg { transform:rotate(90deg); }
+.mode-switcher[data-mode='edit'] .edit-switch { color:#3a3d3b; }
+.mode-switcher[data-mode='night'] [data-theme='night'] { color:#2a2a2a; }
+.mode-switcher[data-mode='night'] [data-theme='night'] svg { transform:rotate(-14deg); }
+.mode-tooltip, .mode-switcher .edit-switch-tooltip { position:absolute; top:calc(100% + 14px); left:50%; right:auto; transform:translateX(-50%) translateY(-3px); opacity:0; visibility:hidden; white-space:nowrap; pointer-events:none; font-size:10px; padding:6px 9px; border-radius:6px; color:var(--paper); background:var(--ink); z-index:30; transition:opacity 150ms ease,transform 150ms ease,visibility 150ms; }
+.mode-option:hover .mode-tooltip, .mode-option:focus-visible .mode-tooltip { opacity:1; visibility:visible; transform:translateX(-50%); }
+.mode-switcher .editor-done { top:calc(100% + 10px); left:50%; right:auto; transform:translateX(-50%); z-index:4; }
+.mode-option:disabled { opacity:.5; }
+@media(prefers-reduced-motion:reduce) {
+  .mode-switcher, .mode-scenery::before, .mode-indicator, .mode-indicator::before, .mode-indicator::after, .mode-clouds, .mode-stars, .mode-option, .mode-option svg, .mode-tooltip { transition:none !important; }
+  .mode-clouds::before, .mode-clouds::after, .mode-stars::before, .mode-stars::after { animation:none !important; }
+  .mode-switcher { --mode-nudge:0px !important; }
+}
+@media(max-width:760px) {
+  .header-actions { gap:8px; }
+  .header-inner .random-capsule { width:36px; padding:6px; }
+  .header-inner .random-capsule .random-camera { display:none; }
+  .mode-switcher { width:114px; --mode-step:36px; --mode-knob:30px; }
+  .mode-option,.mode-switcher .edit-switch { width:36px; padding:7px; }
+}
+
+/* 模式切换只更新颜色与滑块，不改变控件或滚动条占用空间。 */
+html { scrollbar-gutter:stable; }
+.mode-switcher { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.mode-switcher > .mode-option { width:100%; }
+.mode-switcher .editor-done { position:absolute; }
+/* 图标、滑块、光晕共用实际轨道内宽，避免边框和内边距产生累计偏差。 */
+.mode-switcher {
+  --mode-width:132px;
+  --mode-step:calc((var(--mode-width) - 2px - 8px) / 3);
+  border-width:1px;
+  --mode-nudge:0px !important;
+  width:var(--mode-width);
+}
+.mode-indicator {
+  left:calc(4px + (var(--mode-step) - var(--mode-knob)) / 2);
+  top:50%; height:var(--mode-knob);
+  transform:translate(calc(var(--mode-index) * var(--mode-step)), -50%);
+}
+.mode-scenery::before {
+  left:calc(4px + var(--mode-step) / 2 - 73px);
+  transform:translateX(calc(var(--mode-index) * var(--mode-step)));
+}
+.mode-switcher > .mode-option { height:100%; min-height:0; padding:0; align-self:stretch; }
+@media(max-width:760px) { .mode-switcher { --mode-width:114px; } }
+
+/* 照片详情页右侧竖向模式切换器：图标保持正向，滑块、光晕与云层沿纵向过渡，提示文字向左侧展开。 */
+.mode-switcher.is-vertical {
+  --mode-width: 44px;
+  --mode-height: 132px;
+  --mode-knob: 36px;
+  --mode-step: calc((var(--mode-height) - 2px - 8px) / 3);
+  width: var(--mode-width);
+  height: var(--mode-height);
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+.mode-switcher.is-vertical .mode-indicator {
+  left: 50%;
+  top: calc(4px + (var(--mode-step) - var(--mode-knob)) / 2);
+  width: var(--mode-knob);
+  height: var(--mode-knob);
+  transform: translate(-50%, calc(var(--mode-index) * var(--mode-step)));
+}
+.mode-switcher.is-vertical .mode-scenery::before {
+  left: 50%;
+  top: calc(4px + var(--mode-step) / 2 - 73px);
+  margin: 0 0 0 -73px;
+  transform: translateY(calc(var(--mode-index) * var(--mode-step)));
+}
+.mode-switcher.is-vertical .mode-clouds {
+  left: -70px;
+  top: 82px;
+  transform: translateY(0);
+}
+.mode-switcher.is-vertical[data-mode='edit'] .mode-clouds { transform: translateY(34px); }
+.mode-switcher.is-vertical[data-mode='night'] .mode-clouds { transform: translateY(64px); }
+.mode-switcher.is-vertical .mode-stars::before {
+  background:
+    radial-gradient(circle at 28% 14%, #fff 0 1.1px, transparent 1.6px),
+    radial-gradient(circle at 72% 24%, #fff 0 .8px, transparent 1.3px),
+    radial-gradient(circle at 34% 38%, #fff 0 1px, transparent 1.5px),
+    radial-gradient(circle at 68% 50%, #fff 0 .8px, transparent 1.3px);
+}
+.mode-switcher.is-vertical .mode-stars::after {
+  background:
+    radial-gradient(circle at 64% 12%, #fff 0 .7px, transparent 1.2px),
+    radial-gradient(circle at 24% 28%, #fff 0 1.1px, transparent 1.6px),
+    radial-gradient(circle at 74% 40%, #fff 0 .8px, transparent 1.3px),
+    radial-gradient(circle at 36% 58%, #fff 0 .7px, transparent 1.2px);
+}
+.mode-switcher.is-vertical .mode-tooltip,
+.mode-switcher.is-vertical .edit-switch-tooltip {
+  top: 50%;
+  left: auto;
+  right: calc(100% + 12px);
+  transform: translateY(-50%) translateX(3px);
+}
+.mode-switcher.is-vertical .mode-option:hover .mode-tooltip,
+.mode-switcher.is-vertical .mode-option:focus-visible .mode-tooltip {
+  transform: translateY(-50%);
+}
+.mode-switcher.is-vertical .editor-done {
+  top: calc(100% + 10px);
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  min-width: 44px;
+  padding: 5px 10px;
+  white-space: nowrap;
+}

@@ -1,0 +1,14 @@
+/* 原生 SVG 光标：保持精准点击，无跟随脚本及逐帧开销。 */
+@media (any-pointer: fine) {
+  html { --site-cursor: url('assets/cursor-browse.svg') 5 6; }
+  body.edit-mode { --site-cursor: url('assets/cursor-edit.svg') 5 6; }
+  html, body, body *, body *::before, body *::after {
+    cursor: var(--site-cursor), auto;
+  }
+  body input:not([readonly]), body textarea, body [contenteditable='true'] {
+    cursor: text;
+  }
+  body :disabled, body [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+}

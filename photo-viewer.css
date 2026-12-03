@@ -1,0 +1,728 @@
+/* 照片详情页：编辑式排版。顶部返回、居中大图、图注 + 拍摄信息、底部翻页。
+   同时保留色彩分析与 EXIF 面板，并承载与相册缩略图之间的共享元素过渡。 */
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.lightbox[open] { display: block; }
+.lightbox::backdrop { background: var(--paper); }
+
+.pd {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.pd-mode-dock {
+  position: absolute;
+  top: var(--dock-y, 76px);
+  right: clamp(10px, calc(2.4vw - 2px), 28px);
+  z-index: 12;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.pd-mode-dock:empty { display: none; }
+
+/* ---------- 顶栏 ---------- */
+
+.pd-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 56px;
+  padding: 0 clamp(20px, 3.4vw, 52px);
+  border-bottom: 1px solid var(--faint);
+}
+
+.pd-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: start;
+  padding: 8px 0;
+  font-size: 11px;
+  letter-spacing: .14em;
+  color: var(--ink);
+}
+
+.pd-back span[aria-hidden] {
+  font-size: 15px;
+  transition: transform 280ms cubic-bezier(.22, .61, .24, 1);
+}
+
+.pd-back:hover span[aria-hidden],
+.pd-back:focus-visible span[aria-hidden] { transform: translateX(-4px); }
+
+.pd-album {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 42vw;
+}
+
+.pd-index {
+  margin: 0 0 0 auto;
+  padding-right: 44px;
+  font-size: 10px;
+  letter-spacing: .16em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pd-close {
+  position: absolute;
+  top: 8px;
+  right: clamp(12px, 2.4vw, 30px);
+  width: 40px;
+  height: 40px;
+  color: var(--muted);
+  transition: color 200ms ease;
+}
+
+.pd-close:hover,
+.pd-close:focus-visible { color: var(--ink); }
+
+/* ---------- 主体 ---------- */
+
+.pd-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: clamp(12px, 1.8vh, 22px) clamp(20px, 3vw, 48px) clamp(14px, 2vh, 24px);
+}
+
+.pd-figure {
+  margin: 0 auto;
+  max-width: 1640px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 224px);
+  grid-template-areas: "stage tech" "story tech";
+  column-gap: clamp(24px, 3vw, 48px);
+  row-gap: clamp(14px, 2vh, 24px);
+  align-items: start;
+}
+
+@media (min-width: 901px) and (min-height: 760px) {
+  .pd-figure {
+    grid-template-areas: "stage tech" "story story";
+  }
+}
+
+.pd-story {
+  grid-area: story;
+  display: grid;
+  grid-template-columns: minmax(160px, auto) minmax(200px, 1fr) minmax(220px, auto);
+  column-gap: clamp(24px, 3.2vw, 52px);
+  row-gap: 12px;
+  align-items: center;
+}
+
+.pd-tech {
+  grid-area: tech;
+  padding-top: 0;
+  translate: var(--tech-x, 0px) var(--tech-y, 0px);
+}
+
+/* 固定高度的取景框：切换照片时版面高度不变，图片始终等比完整呈现。
+   借助 size 容器单位让相纸白边与胶片齿孔框始终严丝合缝包裹原比例画面。 */
+.pd-stage {
+  grid-area: stage;
+  container-type: size;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(300px, calc(100dvh - 248px), 880px);
+}
+
+/* 默认：非胶片照片统一 8px 纯白相纸边框 */
+.pd-mat {
+  --mat-x: 8px;
+  --mat-y: 8px;
+  position: relative;
+  padding: var(--mat-y) var(--mat-x);
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 14px 34px -16px rgba(0, 0, 0, 0.18);
+}
+
+.pd-film-band { display: none; }
+
+/* 胶片（胶片film）：35mm 齿孔片基边框 + 边缘喷码 */
+.pd-mat.is-film {
+  --mat-x: 12px;
+  --mat-y: 34px;
+  --film-perf: var(--paper);
+  background-color: #141312;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, transparent 16%, transparent 84%, rgba(0, 0, 0, 0.24) 100%);
+  box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.42);
+}
+
+body.night-mode .pd-mat.is-film,
+body.edit-mode .pd-mat.is-film {
+  --film-perf: var(--faint);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 16px 38px -14px rgba(0, 0, 0, 0.65);
+}
+
+.pd-mat.is-film .pd-film-band {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--mat-y);
+  pointer-events: none;
+}
+
+.pd-film-band-top { top: 0; }
+.pd-film-band-bottom { bottom: 0; }
+
+.pd-mat.is-film .pd-film-band::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 14px;
+  background: var(--film-perf);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 14'%3E%3Crect x='6.5' y='0' width='11' height='14' rx='2.2'/%3E%3C/svg%3E") 0 0 / 24px 100% round;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 14'%3E%3Crect x='6.5' y='0' width='11' height='14' rx='2.2'/%3E%3C/svg%3E") 0 0 / 24px 100% round;
+}
+
+.pd-film-band-top::before { top: 5px; }
+.pd-film-band-bottom::before { bottom: 5px; }
+
+.pd-film-edge {
+  position: absolute;
+  left: var(--mat-x);
+  right: var(--mat-x);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font: 700 9px/1 'Arial Narrow', Arial, sans-serif;
+  letter-spacing: 0.1em;
+  color: rgba(226, 186, 128, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.pd-film-band-top .pd-film-edge { bottom: 3px; }
+.pd-film-band-bottom .pd-film-edge { top: 3px; }
+.pd-film-edge b { font-weight: 700; }
+
+.pd-film-dx {
+  flex: 1;
+  max-width: 96px;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 4px, currentColor 4px 5px, transparent 5px 8px);
+  opacity: 0.65;
+}
+
+/* 翻页时旧图的快照，用于交叉溶解；不参与排版与交互。 */
+.pd-ghost {
+  position: absolute;
+  margin: 0;
+  pointer-events: none;
+  will-change: opacity, transform;
+}
+
+.pd-mat img {
+  display: block;
+  width: min(calc(100cqw - var(--mat-x) * 2), calc((100cqh - var(--mat-y) * 2) * var(--photo-ar, 1.5)));
+  height: auto;
+  max-width: calc(100cqw - var(--mat-x) * 2);
+  max-height: calc(100cqh - var(--mat-y) * 2);
+  object-fit: contain;
+}
+
+.pd-mat.is-film img {
+  border-radius: 1.5px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+
+.pd-title {
+  margin: 0;
+  font: clamp(24px, 2.5vw, 36px)/1.28 var(--serif);
+  letter-spacing: .02em;
+}
+
+.pd-story-meta {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding-left: clamp(18px, 2.2vw, 32px);
+  border-left: 1px solid var(--faint);
+}
+
+.pd-story-meta:has(> .pd-meta[hidden]):has(> .pd-note:empty) {
+  visibility: hidden;
+}
+
+.pd-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pd-meta span:empty { display: none; }
+
+.pd-note:empty { display: none; }
+
+.pd-note {
+  max-width: 56ch;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.85;
+  color: color-mix(in srgb, var(--ink) 72%, var(--muted));
+}
+
+.viewer-scopes {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--faint);
+  padding: 12px;
+  background: var(--frame);
+}
+
+.viewer-scope-label {
+  margin: 0 0 6px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  color: var(--muted);
+}
+
+.viewer-scopes canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 3px;
+  background: #252a33;
+}
+
+.viewer-exif {
+  margin-top: 18px;
+  padding: 0 13px;
+  color: var(--ink);
+}
+
+.viewer-exif dl {
+  margin: 0;
+  display: grid;
+  gap: 11px;
+}
+
+.viewer-exif dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.viewer-exif dt {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--ink) 55%, var(--muted));
+}
+
+.viewer-exif dd {
+  margin: 0;
+  font: 17px var(--serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.viewer-equipment {
+  border-top: 1px solid currentColor;
+  margin-top: 18px;
+  padding-top: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.viewer-equipment p {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 关键词 ---------- */
+
+.pd-story-tags {
+  justify-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 16px;
+  min-width: 0;
+}
+
+.pd-story-tags:has(#photo-tag-form:not([hidden])) {
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.viewer-keywords {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 0;
+}
+
+.viewer-keywords:empty { display: none; }
+
+.viewer-keywords a {
+  padding: 4px 11px;
+  border: 1px solid var(--faint);
+  border-radius: 20px;
+  font-size: 11px;
+  letter-spacing: .04em;
+  color: var(--muted);
+  text-decoration: none;
+  transition: border-color 200ms ease, color 200ms ease;
+}
+
+.viewer-keywords a:hover,
+.viewer-keywords a:focus-visible { border-color: currentColor; color: var(--ink); }
+
+.viewer-tag-editor { margin: 0; }
+body:not(.edit-mode) .viewer-tag-editor,
+body:not(.edit-mode) .viewer-exif-editor { display: none; }
+
+.viewer-exif-editor { margin-top: 14px; }
+.viewer-exif:has(#photo-exif-form:not([hidden])) dl,
+.viewer-exif:has(#photo-exif-form:not([hidden])) .viewer-equipment { display: none; }
+.viewer-exif-editor > button {
+  padding: 4px 0;
+  font-size: 11px;
+  letter-spacing: .1em;
+  color: var(--muted);
+  white-space: nowrap;
+  border-bottom: 1px solid transparent;
+}
+.viewer-exif-editor > button:hover,
+.viewer-exif-editor > button:focus-visible { color: var(--ink); border-bottom-color: currentColor; }
+.viewer-exif-editor form {
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+.exif-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.viewer-exif-editor label {
+  display: grid;
+  gap: 4px;
+  font-size: 10px;
+  letter-spacing: .06em;
+  color: var(--muted);
+}
+.viewer-exif-editor input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  color: var(--ink);
+  background: var(--frame);
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+.exif-form-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+.viewer-exif-editor form button {
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  font-size: 11px;
+}
+.viewer-exif-editor [role="alert"] {
+  display: block;
+  font-size: 11px;
+  color: #e07b6e;
+}
+.viewer-exif-editor [role="alert"]:empty { display: none; }
+
+.viewer-tag-editor > button {
+  padding: 4px 0;
+  font-size: 11px;
+  letter-spacing: .1em;
+  color: var(--muted);
+  white-space: nowrap;
+  border-bottom: 1px solid transparent;
+}
+
+.viewer-tag-editor > button:hover,
+.viewer-tag-editor > button:focus-visible { color: var(--ink); border-bottom-color: currentColor; }
+
+.viewer-tag-editor form {
+  margin-top: 10px;
+  width: min(340px, 80vw);
+  text-align: left;
+}
+
+.viewer-tag-editor label {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.tag-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tag-save-status {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  transition: color 180ms ease;
+}
+
+.tag-save-status[data-state='saving'],
+.tag-save-status[data-state='pending'] {
+  color: var(--ink);
+  opacity: 0.78;
+}
+
+.tag-save-status[data-state='saved'] {
+  color: #7ea87b;
+}
+
+.tag-save-status[data-state='error'] {
+  color: #e07b6e;
+}
+
+.viewer-tag-editor input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--frame);
+  border: 1px solid var(--line);
+}
+
+.viewer-tag-editor form button {
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  font-size: 12px;
+}
+
+.viewer-tag-editor [role="alert"] {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #a4402f;
+}
+
+/* ---------- 底部翻页 ---------- */
+
+.pd-nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  min-height: 62px;
+  padding: 0 clamp(20px, 3.4vw, 52px);
+  border-top: 1px solid var(--faint);
+}
+
+.pd-arrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-self: start;
+  padding: 10px 0;
+  text-align: left;
+  color: var(--ink);
+}
+
+.pd-arrow-next { justify-self: end; text-align: right; }
+
+.pd-arrow-glyph {
+  font-size: 17px;
+  color: var(--muted);
+  transition: transform 280ms cubic-bezier(.22, .61, .24, 1);
+}
+
+.pd-arrow:hover .pd-arrow-glyph { transform: translateX(-4px); }
+.pd-arrow-next:hover .pd-arrow-glyph { transform: translateX(4px); }
+
+.pd-arrow-text { display: grid; gap: 3px; min-width: 0; }
+
+.pd-arrow-label {
+  font-size: 9px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.pd-arrow-title {
+  font: 14px var(--serif);
+  max-width: 24ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pd-hint {
+  margin: 0;
+  font-size: 9px;
+  letter-spacing: .16em;
+  color: var(--muted);
+}
+
+.pd-hint span { margin: 0 8px; }
+
+/* ---------- 辅助文字的延迟淡入 ---------- */
+
+@keyframes pd-rise {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .photo-detail[data-intro] .pd-story,
+  .photo-detail[data-intro] .pd-tech { opacity: 0; }
+
+  .photo-detail[data-intro="in"] .pd-story { animation: pd-rise 380ms cubic-bezier(.22, .61, .24, 1) 80ms both; }
+  .photo-detail[data-intro="in"] .pd-tech { animation: pd-rise 380ms cubic-bezier(.22, .61, .24, 1) 140ms both; }
+}
+
+/* ---------- 窄屏 ---------- */
+
+@media (max-width: 900px) {
+  .pd-album { display: none; }
+  .pd-bar { min-height: 60px; }
+  .pd-mode-dock {
+    top: 12px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+  .pd-mode-dock .mode-switcher {
+    --mode-width: 108px;
+    --mode-knob: 28px;
+    height: 36px;
+  }
+  .pd-figure { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "story" "tech"; row-gap: 20px; }
+  .pd-story { grid-template-columns: minmax(0, 1fr); row-gap: 10px; align-items: start; }
+  .pd-story-meta { padding-left: 0; border-left: 0; }
+  .pd-story-tags { justify-self: stretch; justify-content: flex-start; }
+  .pd-story-tags:has(#photo-tag-form:not([hidden])) { align-items: stretch; }
+  .viewer-keywords { justify-content: flex-start; }
+  .viewer-tag-editor form { width: 100%; }
+  .pd-tech { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; translate: none; }
+  .pd-tech .viewer-exif { order: -1; margin-top: 0; padding: 0 2px; }
+  .pd-tech .viewer-scopes { order: 1; }
+}
+
+@media (max-width: 640px) {
+  /* 图 7 手机端自适应布局：绿框内容（标题/标签 + 2×2 四项 EXIF）下沉贴合底部红线，黄框上下留白随视口与内容高度自适应扩大，器材与色彩示波器留到下滑查看。 */
+  .pd-stage {
+    container-type: size;
+    height: var(--mobile-stage-h, clamp(240px, 56dvh, 520px));
+  }
+  .pd-mat img {
+    max-height: min(calc(100cqh - var(--mat-y) * 2 - 24px), 46dvh);
+  }
+  .pd-mat.is-film { --mat-x: 9px; --mat-y: 26px; }
+  .pd-mat.is-film img {
+    max-height: min(calc(100cqh - var(--mat-y) * 2 - 20px), 42dvh);
+  }
+  .pd-mat.is-film .pd-film-band::before {
+    height: 11px;
+    -webkit-mask-size: 19px 100%;
+    mask-size: 19px 100%;
+  }
+  .pd-film-band-top::before { top: 4px; }
+  .pd-film-band-bottom::before { bottom: 4px; }
+  .pd-film-edge { font-size: 7.5px; }
+  .pd-film-band-top .pd-film-edge { bottom: 2px; }
+  .pd-film-band-bottom .pd-film-edge { top: 2px; }
+  .pd-scroll { padding: 10px 18px 24px; }
+  .pd-figure { row-gap: 12px; }
+  .pd-story { row-gap: 5px; }
+  .pd-story-meta { gap: 3px; }
+  .pd-title { font-size: clamp(20px, 5.4vw, 24px); line-height: 1.24; margin-bottom: 0; }
+  .pd-note { font-size: 12px; line-height: 1.55; }
+  .pd-tech { gap: 16px; }
+  .pd-tech .viewer-exif { padding: 0; }
+  .viewer-exif dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 18px;
+    row-gap: 8px;
+    padding: 10px 0 4px;
+    border-top: 1px solid var(--faint);
+  }
+  .viewer-exif dl > div {
+    min-width: 0;
+    gap: 8px;
+  }
+  .viewer-exif dt { font-size: 11px; flex-shrink: 0; }
+  .viewer-exif dd {
+    font-size: 14.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .viewer-equipment {
+    margin-top: 28px;
+    padding-top: 14px;
+    gap: 8px;
+    border-top-color: var(--faint);
+  }
+  .viewer-equipment p { font-size: 12.5px; gap: 8px; }
+  .viewer-scopes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 10px; }
+  .pd-nav { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 52px; padding: 0 18px; }
+  .pd-hint { display: none; }
+  .pd-arrow-next { grid-column: 2; }
+  .pd-arrow-title { display: none; }
+  .pd-arrow { gap: 8px; padding: 8px 0; }
+  .pd-bar { min-height: 50px; padding: 0 18px; }
+  .pd-mode-dock { top: 7px; }
+  .pd-close { top: 5px; right: 8px; }
+  .viewer-keywords a { font-size: 10px; padding: 3px 9px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pd-back span[aria-hidden],
+  .pd-arrow-glyph,
+  .viewer-keywords a { transition: none; }
+}

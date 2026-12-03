@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f6f6" />
+    <meta name="description" content="Xia0zHi 的个人影像档案。把路过的城市、远处的山和日常里的光，收进相册。" />
+    <title>相册 · Xia0zHi</title>
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="editor.css" />
+    <link rel="stylesheet" href="album-books.css" />
+    <link rel="stylesheet" href="album-detail.css" />
+    <link rel="stylesheet" href="cursor.css" />
+    <link rel="stylesheet" href="mode-switcher.css" />
+    <link rel="stylesheet" href="photo-viewer.css" />
+    <link rel="stylesheet" href="photo-gallery.css" />
+    <link rel="stylesheet" href="film-roll.css" />
+    <link rel="stylesheet" href="random-camera.css" />
+    <script src="data.js" defer></script>
+    <script src="archive-store.js" defer></script>
+    <script src="film-roll.js" defer></script>
+    <script src="album-books.js" defer></script>
+    <script src="photo-exif.js" defer></script>
+    <script src="photo-viewer.js" defer></script>
+    <script src="gallery-data.js" defer></script>
+    <script src="photo-gallery.js" defer></script>
+    <script src="random-camera.js" defer></script>
+    <script src="script.js" defer></script>
+    <script src="editor.js" defer></script>
+    <script src="mode-switcher.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳至内容</a>
+    <header class="site-header">
+      <div class="header-inner">
+        <nav class="primary-nav" aria-label="主导航">
+          <a href="#albums" data-nav="albums" aria-current="page">相册</a>
+          <a href="#photos" data-nav="photos">照片</a>
+          <a href="#about" data-nav="about">关于</a>
+          <span class="nav-indicator" data-nav-indicator aria-hidden="true"></span>
+        </nav>
+        <button type="button" class="random-capsule" data-random aria-label="打开随机照片相机">
+          <svg class="random-camera" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h2.6l1.5-2h5.8l1.5 2H19a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/><circle cx="12" cy="13" r="3.4"/><path d="M17 10h.01"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3.5c3.5 0 7.5 12 11 12H21m-4-4 4 4-4 4M3 18h3.5c1.5 0 3.1-2.1 4.5-4.4M13 10.4C14.5 8 16 6 17.5 6H21m-4-4 4 4-4 4" /></svg>
+        </button>
+        <div class="header-actions">
+          <div class="mode-switcher" role="group" aria-label="网站模式" data-mode-switcher data-mode="day">
+            <span class="mode-scenery" aria-hidden="true"><span class="mode-clouds"></span><span class="mode-stars">· ˚ ·</span></span>
+            <span class="mode-indicator" aria-hidden="true"></span>
+            <button type="button" class="mode-option" data-theme="day" aria-label="日间模式" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><span class="mode-tooltip">日间模式</span></button>
+            <button type="button" class="mode-option edit-switch" data-edit-toggle role="switch" aria-checked="false" aria-label="编辑模式" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z"/></svg><span class="edit-switch-tooltip mode-tooltip" role="tooltip">编辑模式</span></button>
+            <button type="button" class="mode-option" data-theme="night" aria-label="夜间模式" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A9 9 0 0 1 9.5 3.5a9 9 0 1 0 11 11Z"/></svg><span class="mode-tooltip">夜间模式</span></button>
+          </div>
+          <button type="button" class="icon-button mobile-toggle" data-menu-button aria-expanded="false" aria-controls="mobile-menu" aria-label="打开菜单">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+          </button>
+        </div>
+      </div>
+      <nav class="mobile-menu" id="mobile-menu" aria-label="手机导航" hidden>
+        <a href="#albums">相册 <span>Albums</span></a>
+        <a href="#photos">照片 <span>Photographs</span></a>
+        <a href="#about">关于 <span>About Xia0zHi</span></a>
+      </nav>
+    </header>
+
+    <main id="main" class="archive-layout" tabindex="-1">
+      <aside class="sidebar" aria-label="影像目录">
+        <div class="sidebar-inner">
+          <div>
+            <nav class="social-links" aria-label="社交平台个人主页">
+              <a class="social-link social-douyin" href="https://v.douyin.com/MUcLeBlI17Q/" target="_blank" rel="noopener noreferrer" aria-label="抖音个人主页" title="抖音">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 5.82A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6 0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64 0 3.33 2.76 5.7 5.69 5.7 3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48Z" /></svg>
+              </a>
+              <a class="social-link social-xhs" href="https://xhslink.cn/o/4FCFbxUAckd" target="_blank" rel="noopener noreferrer" aria-label="小红书个人主页" title="小红书">
+                <svg viewBox="0 0 32 22" aria-hidden="true"><rect class="social-badge-bg" x="1" y="1.5" width="30" height="19" rx="5" /><text class="social-badge-text" x="16" y="11.4" text-anchor="middle" dominant-baseline="central">小红书</text></svg>
+              </a>
+              <a class="social-link social-ins" href="https://www.instagram.com/xia0zhi?bqrl=MXQ4Z3JsaHQ4aGUxcg==" target="_blank" rel="noopener noreferrer" aria-label="Instagram 个人主页" title="Instagram">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.2" /><circle cx="12" cy="12" r="4.2" /><circle class="social-dot" cx="17.3" cy="6.7" r="1.15" /></svg>
+              </a>
+              <a class="social-link social-threads" href="https://www.threads.com/@xia0zhi" target="_blank" rel="noopener noreferrer" aria-label="Threads 个人主页" title="Threads">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.65 11.44c-.11-.05-.22-.1-.33-.15-.19-2.78-1.69-4.37-4.27-4.39h-.05c-1.54 0-2.82.66-3.61 1.85l1.51 1.04c.63-.95 1.61-1.15 2.11-1.15h.03c.85.01 1.5.25 1.92.73.31.35.51.83.62 1.44-.74-.13-1.54-.17-2.4-.12-2.42.14-3.98 1.55-3.87 3.51.05.99.55 1.85 1.39 2.41.71.47 1.63.7 2.58.65 1.26-.07 2.25-.55 2.94-1.43.52-.67.85-1.53 1-2.61.6.36 1.04.84 1.29 1.41.42.97.44 2.56-.87 3.86-1.14 1.14-2.51 1.63-4.58 1.65-2.3-.02-4.04-.76-5.17-2.2-1.06-1.35-1.61-3.3-1.64-5.78.03-2.48.58-4.43 1.64-5.78 1.13-1.44 2.87-2.18 5.17-2.2 2.31.02 4.07.76 5.24 2.21.57.71 1 1.59 1.29 2.61l1.77-.47c-.35-1.29-.89-2.41-1.63-3.33C17.16 3.52 14.95 2.59 12.14 2.57h-.02c-2.81.02-5 .95-6.51 2.77-1.34 1.62-2.04 3.92-2.08 6.84v.04c.04 2.92.74 5.22 2.08 6.84 1.51 1.82 3.7 2.75 6.51 2.77h.02c2.55-.02 4.35-.69 5.83-2.17 1.97-1.97 1.91-4.44 1.26-5.95-.46-1.07-1.35-1.94-2.58-2.27Zm-4.52 4.21c-1.05.06-2.15-.41-2.2-1.43-.04-.75.53-1.59 2.27-1.69.2-.01.4-.02.59-.02.64 0 1.24.06 1.78.18-.2 2.54-1.39 2.9-2.44 2.96Z" /></svg>
+              </a>
+              <a class="social-link social-500px" href="https://500px.com.cn/p/X1a0Zh1?type=brand&theme=light" target="_blank" rel="noopener noreferrer" aria-label="500px 个人主页" title="500px">
+                <svg viewBox="0 0 40 22" aria-hidden="true"><text class="social-wordmark" x="20" y="11.6" text-anchor="middle" dominant-baseline="central">500px</text></svg>
+              </a>
+            </nav>
+            <h1 data-page-title>相册</h1>
+            <p class="sidebar-index"><span data-album-summary><span data-album-count>04</span> 本相册</span> <span class="index-dot">·</span> <span data-photo-count>12</span> 张照片</p>
+            <div class="album-keywords" data-album-keywords hidden aria-label="相册关键词"></div>
+          </div>
+          <div class="sidebar-guide">
+            <p class="album-sidebar-description" data-album-description hidden></p>
+            <div class="vertical-rule" aria-hidden="true"></div>
+            <div class="month-guide" data-month-guide tabindex="0" role="group" aria-label="月引导栏，JAN 至 DEC；可使用上下方向键查看，回车选择月份，Esc 退出">
+              <span class="month-marker"><span class="month-bar" aria-hidden="true"></span><span class="month-label" lang="en">JAN</span></span>
+              <span class="month-marker"><span class="month-bar" aria-hidden="true"></span><span class="month-label" lang="en">FEB</span></span>
+              <span class="month-marker"><span class="month-bar" aria-hidden="true"></span><span class="month-label" lang="en">MAR</span></span>
+              <span class="month-marker"><span class="month-bar" aria-hidden="true"></span><span class="month-label" lang="en">APR</span></span>
+              <span class="month-marker"><span class="month-bar" aria-hidden="true"></span><span class="month-label" lang="en">MAY</span></span>
+              <span class="month-marker"><span class="month-bar" aria-hidden="true"></span><span class="month-label" lang="en">JUN</span></span>
+              <span class="month-marker"><span class="month-bar" aria-hidden="true"></span><span class="month-label" lang="en">JUL</span></span>
+              <span class="month-marker"><span class="month-bar" aria-hidden="true"></span><span class="month-label" lang="en">AUG</span></span>
+              <span class="month-marker"><span class="month-bar" aria-hidden="true"></span><span class="month-label" lang="en">SEP</span></span>
+              <span class="month-marker"><span class="month-bar" aria-hidden="true"></span><span class="month-label" lang="en">OCT</span></span>
+              <span class="month-marker"><span class="month-bar" aria-hidden="true"></span><span class="month-label" lang="en">NOV</span></span>
+              <span class="month-marker"><span class="month-bar" aria-hidden="true"></span><span class="month-label" lang="en">DEC</span></span>
+            </div>
+          </div>
+          <nav class="collection-nav" aria-label="相册分类" data-collection-nav>
+            <span class="collection-indicator" data-collection-indicator aria-hidden="true"></span>
+            <button type="button" data-collection="all" class="is-active" aria-pressed="true"><span class="collection-label">全部相册</span> <span data-collection-count>00</span></button>
+            <button type="button" data-collection="city" aria-pressed="false"><span class="collection-label">胶片film</span> <span data-collection-count>00</span></button>
+            <button type="button" data-collection="away" aria-pressed="false"><span class="collection-label">胶片模拟</span> <span data-collection-count>00</span></button>
+            <button type="button" data-collection="quiet" aria-pressed="false"><span class="collection-label">暂未分类</span> <span data-collection-count>00</span></button>
+          </nav>
+          <p class="sidebar-signature"> —————— by <span>Xia0zHi</span></p>
+        </div>
+      </aside>
+
+      <div class="content-column" data-content>
+        <div data-view></div>
+        <noscript><p>请开启 JavaScript 浏览相册。示例照片保存在 assets/photos 文件夹中。</p></noscript>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <p class="footer-copyright">
+          <span>© 2026 Xia0zHi · All Rights Reserved</span>
+          <span class="footer-copyright-sep" aria-hidden="true">·</span>
+          <span class="footer-copyright-notice">版权所有 · 本站摄影作品未经授权禁止转载、商用或二次修改</span>
+        </p>
+        <button type="button" data-back-top>回到顶部 <span aria-hidden="true">↑</span></button>
+      </div>
+    </footer>
+
+    <dialog class="lightbox photo-detail" data-lightbox aria-labelledby="photo-detail-title">
+      <div class="pd" data-photo-body>
+        <header class="pd-bar">
+          <a class="pd-back" href="#albums" data-photo-back><span aria-hidden="true">←</span><span data-photo-back-label>回到相册</span></a>
+          <p class="pd-album" data-photo-album></p>
+          <p class="pd-index" data-lightbox-counter></p>
+          <button class="close-button pd-close" type="button" data-lightbox-close aria-label="关闭照片详情">×</button>
+        </header>
+        <div class="pd-mode-dock" data-photo-mode-dock></div>
+        <div class="pd-scroll" data-photo-scroll>
+          <figure class="pd-figure">
+            <div class="pd-stage">
+              <div class="pd-mat" data-photo-mat>
+                <span class="pd-film-band pd-film-band-top" aria-hidden="true"><span class="pd-film-edge" data-photo-film-top></span></span>
+                <img alt="" decoding="async" data-lightbox-image />
+                <span class="pd-film-band pd-film-band-bottom" aria-hidden="true"><span class="pd-film-edge" data-photo-film-bottom></span></span>
+              </div>
+            </div>
+            <figcaption class="pd-story">
+              <h2 class="pd-title" id="photo-detail-title" data-lightbox-title></h2>
+              <div class="pd-story-meta">
+                <p class="pd-meta" data-photo-meta><span data-photo-date></span><span data-photo-location></span></p>
+                <p class="pd-note" data-lightbox-caption></p>
+              </div>
+              <div class="pd-story-tags">
+                <nav class="viewer-keywords pd-keywords" data-photo-keywords aria-label="照片关键词"></nav>
+                <div class="viewer-tag-editor pd-tag-editor">
+                  <button type="button" data-edit-photo-tags aria-expanded="false" aria-controls="photo-tag-form">编辑照片关键词</button>
+                  <form id="photo-tag-form" hidden>
+                    <label>
+                      <span class="tag-editor-head">
+                        <span>本张照片的关键词</span>
+                        <span class="tag-save-status" data-tag-save-status aria-live="polite">输入完自动保存</span>
+                      </span>
+                      <input name="tags" placeholder="#城市 #街道（空格分隔）" autocomplete="off">
+                    </label>
+                    <span role="alert"></span>
+                  </form>
+                </div>
+              </div>
+            </figcaption>
+            <aside class="pd-tech" aria-label="色彩与拍摄信息">
+              <section class="viewer-scopes" aria-label="色彩分析"><div><p class="viewer-scope-label">RGB HISTOGRAM</p><canvas width="256" height="100" data-histogram role="img" aria-label="当前照片RGB色彩直方图"></canvas></div><div><p class="viewer-scope-label">VECTORSCOPE</p><canvas width="220" height="170" data-vectorscope role="img" aria-label="当前照片色彩矢量盘"></canvas></div></section>
+              <section class="viewer-exif" data-photo-metadata aria-label="EXIF拍摄信息"><dl><div><dt>快门</dt><dd data-exif="exposure">--</dd></div><div><dt>ISO</dt><dd data-exif="iso">--</dd></div><div><dt>光圈</dt><dd data-exif="aperture">--</dd></div><div><dt>焦段</dt><dd data-exif="focalLength">--</dd></div></dl><div class="viewer-equipment"><p><span aria-hidden="true">📷</span><span data-exif="camera">--</span></p><p><span aria-hidden="true">🔭</span><span data-exif="lens">--</span></p></div><div class="viewer-exif-editor"><button type="button" data-edit-photo-exif aria-expanded="false" aria-controls="photo-exif-form">编辑 EXIF 信息</button><form id="photo-exif-form" hidden><div class="exif-form-grid"><label>快门<input name="exposure" placeholder="1/500" autocomplete="off"></label><label>ISO<input name="iso" placeholder="400" inputmode="numeric" autocomplete="off"></label><label>光圈<input name="aperture" placeholder="f/2.8" autocomplete="off"></label><label>焦段<input name="focalLength" placeholder="50mm" autocomplete="off"></label></div><label>相机<input name="camera" placeholder="如 Nikon Z fc" maxlength="120" autocomplete="off"></label><label>镜头<input name="lens" placeholder="如 50mm f/1.8" maxlength="120" autocomplete="off"></label><div class="exif-form-actions"><button type="submit">保存</button><button type="button" data-cancel-photo-exif>取消</button></div><span role="alert"></span></form></div></section>
+            </aside>
+          </figure>
+        </div>
+        <footer class="pd-nav">
+          <button class="pd-arrow" type="button" data-lightbox-prev aria-label="上一张照片"><span class="pd-arrow-glyph" aria-hidden="true">←</span><span class="pd-arrow-text"><span class="pd-arrow-label">上一张</span><span class="pd-arrow-title" data-photo-prev-title></span></span></button>
+          <p class="pd-hint">← → 翻页 <span>·</span> ESC 返回</p>
+          <button class="pd-arrow pd-arrow-next" type="button" data-lightbox-next aria-label="下一张照片"><span class="pd-arrow-text"><span class="pd-arrow-label">下一张</span><span class="pd-arrow-title" data-photo-next-title></span></span><span class="pd-arrow-glyph" aria-hidden="true">→</span></button>
+        </footer>
+      </div>
+    </dialog>
+    <dialog class="save-gate" data-save-gate aria-labelledby="save-gate-title">
+      <form method="dialog">
+        <h2 id="save-gate-title">需要编辑口令</h2>
+        <p>保存会写入线上，所有访客刷新后都能看到。口令由部署时生成，输入一次后会记在这台浏览器。</p>
+        <input type="password" data-save-token autocomplete="current-password" placeholder="编辑口令" aria-label="编辑口令">
+        <div class="save-gate-actions">
+          <button type="submit" value="cancel" formnovalidate>取消</button>
+          <button type="submit" value="ok">保存并同步</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

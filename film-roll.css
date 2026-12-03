@@ -1,0 +1,224 @@
+/* 胶片分类：暗盒封面与抽片交互。--u 为暗盒 SVG 1 个单位对应的像素，胶片宽 136 单位。 */
+
+/* 书架上的暗盒（与普通相册在同一 .book-row 内混排并视为展开相册） */
+.film-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 26px 30px; padding: 0 0 10px 2px; min-height: 246px; }
+.film-row + .film-row, .book-row + .film-row { margin-top: 22px; }
+.book-row.is-film-only { gap: 26px 30px; }
+.album-card.film-card { --book-ease: cubic-bezier(0.22, 1, 0.36, 1); position: relative; display: grid; grid-template-rows: 168px auto auto; flex: 0 0 156px; width: 156px; color: var(--ink); text-align: left; outline-offset: 6px; }
+.book-row .album-card.film-card { transform: translate3d(var(--flip-x, 0px), var(--flip-y, 0px), 0); transition: transform 620ms var(--book-ease); }
+.book-row .album-card.film-card:hover, .book-row .album-card.film-card:focus-visible { z-index: 6; }
+.film-card-art { position: relative; display: block; height: 168px; }
+.film-card-art::after { content: ''; position: absolute; left: 6px; right: 42px; bottom: -3px; height: 10px; border-radius: 50%; background: #0004; filter: blur(5px); z-index: -1; transition: transform 320ms cubic-bezier(.2,.8,.2,1), opacity 320ms; }
+.film-canister { stroke: none; }
+.film-card .film-canister { display: block; height: 100%; width: auto; overflow: visible; transition: transform 320ms cubic-bezier(.2,.8,.2,1); }
+.film-card .film-tongue { transition: transform 420ms cubic-bezier(.2,.8,.2,1); }
+.film-card:hover .film-canister, .film-card:focus-visible .film-canister { transform: translateY(-6px); }
+.film-card:hover .film-card-art::after, .film-card:focus-visible .film-card-art::after { transform: scaleX(.86); opacity: .7; }
+/* 预选中时片头向右轻微抽出 10 个单位，片头后段仍藏在右侧出片口内，与暗盒保持相连。 */
+.film-card:hover .film-tongue, .film-card:focus-visible .film-tongue { transform: translateX(10px); }
+.film-card-title { margin-top: 14px; font: 15px/1.45 var(--serif); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.film-card-meta { display: flex; justify-content: space-between; gap: 6px; margin-top: 6px; color: var(--muted); font: 8px/1.4 var(--sans); letter-spacing: .8px; white-space: nowrap; }
+
+/* 具体相册页：灯箱桌面，与左侧栏同高起步，底片换行展开时自动随行数增高，确保册内全部照片可见。 */
+.content-column:has(> [data-view] > [data-film-stage]) { padding-top: 0; }
+.film-stage { --film-h: 228px; --u: calc(var(--film-h) / 136); --film-table: #ecebe6; --film-hole: var(--film-table); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0,1fr); min-width: 0; width: 100%; min-height: clamp(530px, calc(100vh - 188px), 850px); height: auto; padding: 18px 0 0; overflow-x: clip; background: radial-gradient(120% 90% at 50% 45%, #fbfaf6 0%, var(--film-table) 70%); }
+body.night-mode .film-stage { --film-table: #2a2b2c; background: radial-gradient(120% 90% at 50% 45%, #3a3b3c 0%, var(--film-table) 70%); }
+.film-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; padding: 0 clamp(14px,2.4vw,28px) 14px; font: 9px/1.5 var(--sans); letter-spacing: 1px; color: var(--muted); }
+.film-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.film-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  font: 10px/1.25 var(--sans);
+  letter-spacing: .5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+.film-button[data-film-positive]::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid currentColor;
+  opacity: 0.65;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
+}
+@media (hover: hover) {
+  .film-button:hover { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+}
+.film-button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.film-button[data-film-positive][aria-pressed='true']::before {
+  background: #e6b450;
+  border-color: #e6b450;
+  opacity: 1;
+  box-shadow: 0 0 6px rgba(230, 180, 80, 0.72);
+}
+.film-track { position: relative; min-width: 0; width: 100%; min-height: 0; overflow: visible; }
+.film-rows { display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-width: 0; gap: 20px; padding-bottom: 28px; }
+.film-row-slot { width: 100%; min-width: 0; max-width: 100%; }
+.film-row-slot.is-first { padding-top: calc(12px + 47 * var(--u)); padding-left: calc(var(--canister-left) + 140 * var(--u)); padding-right: var(--canister-left); min-height: calc(12px + 222 * var(--u)); }
+.film-row-slot.is-extra { padding: 0 var(--canister-left); }
+.film-pull { position: relative; z-index: 2; flex: none; display: flex; justify-content: flex-start; height: var(--film-h); margin-top: 0; overflow: hidden; cursor: grab; touch-action: pan-y; contain: layout style paint; filter: drop-shadow(0 5px 7px rgba(0, 0, 0, 0.18)); }
+.film-stage.is-motion-active .film-pull,
+.film-stage.is-pulling .film-pull,
+.film-stage.is-dragging .film-pull { filter: none; }
+.film-stage.is-motion-active .film-strip,
+.film-stage.is-pulling .film-strip,
+.film-stage.is-dragging .film-strip { will-change: transform; backface-visibility: hidden; }
+.film-stage.is-motion-active .film-strip::before,
+.film-stage.is-pulling .film-strip::before,
+.film-stage.is-dragging .film-strip::before { display: none; }
+.film-stage.is-motion-active .film-gate::after,
+.film-stage.is-pulling .film-gate::after,
+.film-stage.is-dragging .film-gate::after { mix-blend-mode: normal; opacity: 0.36; }
+.film-stage.is-motion-active .film-mouth-tip { will-change: transform, opacity; }
+.film-pull.is-extra { cursor: default; touch-action: auto; justify-content: flex-start; }
+.is-dragging .film-pull { cursor: grabbing; }
+.is-pulled .film-pull { cursor: default; touch-action: auto; }
+.film-canister-wrap { position: relative; z-index: 1; flex: none; height: calc(222 * var(--u)); margin-left: calc(-16 * var(--u)); filter: drop-shadow(8px 10px 10px #0004); transform-origin: 50% 60%; transition: transform 240ms cubic-bezier(.22, .61, .24, 1); }
+.film-stage.is-motion-active .film-canister-wrap,
+.film-stage.is-pulling .film-canister-wrap,
+.film-stage.is-dragging .film-canister-wrap { filter: none; will-change: transform; }
+.film-canister-wrap .film-canister { display: block; height: 100%; width: auto; }
+.is-pulling .film-canister-wrap, .is-dragging .film-canister-wrap { animation: film-canister-shift 520ms ease-in-out infinite alternate; }
+@keyframes film-canister-shift { from { transform: translate3d(-1.5px, 0, 0); } to { transform: translate3d(2px, 0, 0); } }
+.film-track::-webkit-scrollbar { display: none; }
+.film-hint { margin: 0; padding: 0 clamp(14px,2.4vw,28px); color: var(--muted); font: 10px/1.5 var(--sans); letter-spacing: .5px; }
+
+/* 片头为弧形斜切：从片身中部平缓起弧，向上收至片头顶边。 */
+.film-strip { --film-leader-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 228' preserveAspectRatio='none'%3E%3Cpath d='M0 228 V128 Q0 120 8 120 H36 C92 120 122 96 140 50 C152 18 160 0 182 0 H260 V228 Z'/%3E%3C/svg%3E"); }
+/* 底片：35mm，36×24mm 画幅，每格 8 个齿孔，比例按 6px/mm 换算（--film-h 228px 时）。 */
+.film-strip { --s: calc(var(--film-h) / 228); --band: calc(42 * var(--s)); --pitch: calc(228 * var(--s)); position: relative; flex: none; display: flex; height: 100%; background: var(--film-base); -webkit-mask: var(--film-leader-mask) 0 0 / calc(260 * var(--s)) 100% no-repeat, linear-gradient(#000,#000) calc(260 * var(--s)) 0 / 100% 100% no-repeat; mask: var(--film-leader-mask) 0 0 / calc(260 * var(--s)) 100% no-repeat, linear-gradient(#000,#000) calc(260 * var(--s)) 0 / 100% 100% no-repeat; user-select: none; -webkit-user-select: none; }
+.film-strip::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 3; background: linear-gradient(180deg, #fff2 0%, #fff0 18%, #0000 82%, #0002 100%), repeating-linear-gradient(90deg, #ffffff05 0 1px, #0000 1px 3px); }
+.film-band { position: absolute; left: 0; right: 0; height: var(--band); z-index: 2; pointer-events: none; }
+.film-band-top { top: 0; }
+.film-band-bottom { bottom: 0; }
+.film-band::before { content: ''; position: absolute; left: 0; right: 0; top: calc(11 * var(--s)); height: calc(17 * var(--s)); background: var(--film-hole); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28.5 17'%3E%3Crect x='8.25' y='0' width='12' height='17' rx='2.6'/%3E%3C/svg%3E") 0 0 / calc(28.5 * var(--s)) 100% repeat-x; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28.5 17'%3E%3Crect x='8.25' y='0' width='12' height='17' rx='2.6'/%3E%3C/svg%3E") 0 0 / calc(28.5 * var(--s)) 100% repeat-x; box-shadow: inset 0 1px 1px #0003; }
+.film-band-bottom::before { top: auto; bottom: calc(11 * var(--s)); }
+.film-leader { position: relative; flex: none; width: calc(260 * var(--s)); height: 100%; background: var(--film-leader); }
+.film-tail { flex: none; width: calc(60 * var(--s)); height: 100%; background: linear-gradient(90deg, var(--film-base), var(--film-leader)); }
+.film-frame { position: relative; flex: none; width: var(--pitch); height: 100%; padding: 0; border: 0; background: transparent; color: var(--film-edge); cursor: zoom-in; contain: layout style paint; }
+.film-stage:not(.is-pulled) .film-frame { pointer-events: none; }
+.film-gate { position: absolute; top: var(--band); left: calc(6 * var(--s)); width: calc(216 * var(--s)); height: calc(var(--film-h) - 2 * var(--band)); overflow: hidden; border-radius: calc(3 * var(--s)); background: #000; box-shadow: 0 0 0 calc(1 * var(--s)) #0003; isolation: isolate; contain: layout style paint; }
+.film-gate img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter 260ms ease; -webkit-user-drag: none; }
+.film-gate::after { content: ''; position: absolute; inset: 0; pointer-events: none; transition: opacity 260ms ease; }
+.film-frame:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
+/* 画格之间的未曝光片基 */
+.film-frame::after { content: ''; position: absolute; top: var(--band); bottom: var(--band); right: 0; width: calc(6 * var(--s)); background: var(--film-base); }
+
+/* 边缘喷码与画格号 */
+.film-edge { position: absolute; left: 0; right: 0; z-index: 3; display: flex; align-items: center; gap: calc(10 * var(--s)); padding: 0 calc(16 * var(--s)); font: 700 calc(10 * var(--s)) / 1 'Arial Narrow', Arial, sans-serif; letter-spacing: .08em; color: var(--film-edge); white-space: nowrap; pointer-events: none; }
+.film-edge-top { top: calc(29.5 * var(--s)); }
+.film-edge-bottom { bottom: calc(29.5 * var(--s)); justify-content: space-between; }
+.film-edge i { font-style: normal; }
+.film-edge b { font-weight: 700; }
+.film-dx { flex: 1; height: calc(6 * var(--s)); max-width: calc(110 * var(--s)); background: repeating-linear-gradient(90deg, currentColor 0 calc(2 * var(--s)), transparent calc(2 * var(--s)) calc(4 * var(--s)), currentColor calc(4 * var(--s)) calc(5 * var(--s)), transparent calc(5 * var(--s)) calc(8 * var(--s))); opacity: .75; }
+.film-leader .film-edge-bottom { justify-content: flex-end; gap: calc(40 * var(--s)); }
+
+/* 底片影调：彩负与电影卷为反相 + 橙色片基，黑白为灰度反相，反转片本身即正像。 */
+.film-stage[data-film-type='color'] .film-gate img, .film-stage[data-film-type='cine'] .film-gate img { filter: invert(1) contrast(.86) brightness(1.04); }
+.film-stage[data-film-type='color'] .film-gate::after, .film-stage[data-film-type='cine'] .film-gate::after { background: var(--film-base); mix-blend-mode: multiply; opacity: .92; }
+.film-stage[data-film-type='bw'] .film-gate img { filter: grayscale(1) invert(1) contrast(1.05); }
+.film-stage[data-film-type='bw'] .film-gate::after { background: #b9b5aa; mix-blend-mode: multiply; opacity: .45; }
+.film-stage[data-film-type='slide'] .film-gate img { filter: saturate(1.12) contrast(1.06); }
+.film-stage[data-film-type='slide'] [data-film-positive] { display: none; }
+.film-stage.is-positive[data-film-type] .film-gate img { filter: none; }
+.film-stage.is-positive[data-film-type='bw'] .film-gate img { filter: grayscale(1); }
+.film-stage.is-positive[data-film-type] .film-gate::after { opacity: 0; visibility: hidden; }
+.film-stage.is-positive .film-strip::before { opacity: 0.28; }
+@media (hover: hover) {
+  .film-stage[data-film-type] .film-frame:hover .film-gate img, .film-stage[data-film-type] .film-frame:focus-visible .film-gate img { filter: none; }
+  .film-stage[data-film-type='bw'] .film-frame:hover .film-gate img, .film-stage[data-film-type='bw'] .film-frame:focus-visible .film-gate img { filter: grayscale(1); }
+  .film-stage[data-film-type] .film-frame:hover .film-gate::after, .film-stage[data-film-type] .film-frame:focus-visible .film-gate::after { opacity: 0; }
+}
+
+@media (max-width: 760px) {
+  .film-row, .book-row.is-film-only { gap: 22px 18px; min-height: 206px; }
+  .album-card.film-card { flex: 0 0 130px; width: 130px; grid-template-rows: 140px auto auto; }
+  .film-card-art { height: 140px; }
+  .film-stage { --film-h: 156px; min-height: max(360px, calc(100dvh - 300px)); height: auto; max-height: none; }
+  .film-toolbar { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px 10px; }
+  .film-band::before { box-shadow: none; }
+  .is-pulling .film-canister-wrap, .is-dragging .film-canister-wrap { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-row .album-card.film-card { transform: none; transition: none; }
+  .film-card .film-canister, .film-card .film-tongue, .film-gate img, .film-gate::after { transition: none; }
+  .film-card:hover .film-canister, .film-card:focus-visible .film-canister, .film-card:hover .film-tongue, .film-card:focus-visible .film-tongue { transform: none; }
+  .is-pulling .film-canister-wrap, .is-dragging .film-canister-wrap { animation: none; }
+}
+/* 详情页共用 SVG 比例单位：出片口 y=47..183，右侧 x=143。 */
+.film-stage { --canister-h:210px; --u:calc(var(--canister-h) / 222); --film-h:calc(136 * var(--u)); --canister-top:12px; --canister-left:clamp(14px,2.4vw,28px); }
+.film-stage .film-canister-wrap { position:absolute; left:var(--canister-left); top:var(--canister-top); height:var(--canister-h); margin:0; cursor:pointer; transform-origin:center; }
+.film-stage .film-canister-wrap:focus-visible { outline:1px solid var(--ink); outline-offset:5px; }
+.film-stage .film-pull { margin-top:0; }
+@media(max-width:760px) {
+  .film-stage { --canister-h:150px; --canister-top:12px; }
+  .film-rows { gap: 14px; padding-bottom: 20px; }
+  .film-pull { filter: none; }
+  .film-canister-wrap { filter: none; }
+  .film-canister-wrap::after { content: ''; position: absolute; left: 10%; right: 12%; bottom: -4px; height: 10px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,0.28), transparent); pointer-events: none; z-index: -1; }
+}
+/* 胶片从暗盒出片口黑绒缝内拉出：片身层级位于出片口右金属边之前，通过纯 GPU translate3d 滑动，左缘叠柔和暗槽阴影模拟从暗盒缝隙抽出的立体层次。 */
+.film-stage .film-row-slot.is-first .film-pull { justify-content: flex-start; }
+.film-stage .film-row-slot.is-first .film-pull::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: calc(10 * var(--u));
+  pointer-events: none;
+  z-index: 4;
+  background: linear-gradient(90deg, rgba(16, 12, 10, 0.56) 0%, rgba(16, 12, 10, 0.16) 48%, transparent 100%);
+}
+.film-stage .film-strip {
+  flex-direction: row-reverse;
+  transform: translate3d(0, 0, 0);
+  --film-leader-mask-r: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 228' preserveAspectRatio='none'%3E%3Cpath d='M260 228 V128 Q260 120 252 120 H224 C168 120 138 96 120 50 C108 18 100 0 78 0 H0 V228 Z'/%3E%3C/svg%3E");
+  -webkit-mask: none;
+  mask: none;
+}
+.film-stage .film-strip.is-has-leader {
+  -webkit-mask: var(--film-leader-mask-r) 100% 0 / calc(260 * var(--s)) 100% no-repeat, linear-gradient(#000,#000) 0 0 / calc(100% - 260 * var(--s) + 1px) 100% no-repeat;
+  mask: var(--film-leader-mask-r) 100% 0 / calc(260 * var(--s)) 100% no-repeat, linear-gradient(#000,#000) 0 0 / calc(100% - 260 * var(--s) + 1px) 100% no-repeat;
+}
+.film-stage .film-strip.is-wrapped {
+  flex-direction: row;
+  padding-left: calc(10 * var(--u));
+  border-radius: 0 calc(2 * var(--s)) calc(2 * var(--s)) 0;
+}
+.film-stage .film-strip.is-continuation {
+  flex-direction: row;
+  padding-left: calc(6 * var(--s));
+  border-radius: calc(2 * var(--s));
+}
+.film-stage .film-strip.is-continuation.is-has-leader {
+  border-radius: calc(2 * var(--s)) 0 0 calc(2 * var(--s));
+}
+.film-stage .film-mouth-tip {
+  --s: calc(var(--film-h) / 228);
+  --band: calc(42 * var(--s));
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  flex: none;
+  height: 100%;
+  background: var(--film-leader);
+  pointer-events: none;
+  --film-tip-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 228' preserveAspectRatio='none'%3E%3Cpath d='M110 228 V128 Q110 120 102 120 H74 C38 120 18 96 0 46 V228 Z'/%3E%3C/svg%3E");
+  -webkit-mask: var(--film-tip-mask) 100% 0 / 100% 100% no-repeat;
+  mask: var(--film-tip-mask) 100% 0 / 100% 100% no-repeat;
+}
+.film-stage .film-leader .film-edge-bottom { justify-content: flex-start; }
+.film-stage .film-tail { background: linear-gradient(270deg, var(--film-base), var(--film-leader)); }
