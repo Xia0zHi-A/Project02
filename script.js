@@ -174,6 +174,7 @@
   function setSidebar(title, currentNav) {
     document.body.classList.toggle('album-detail-mode', currentNav === 'album');
     document.body.classList.toggle('random-mode', currentNav === 'random');
+    window.artBook?.syncToggleButton?.();
     document.querySelector('.sidebar-inner > div:first-child').style.removeProperty('height');
     document.querySelector('.sidebar-guide').style.removeProperty('height');
     const description = document.querySelector('[data-album-description]');
@@ -504,9 +505,28 @@
   })();
   window.albumLayout = albumLayout;
 
+  let currentAlbumRecord = null;
+  let lastEnteredAlbumId = null;
+
+  function mountArtBookInView() {
+    if (!currentAlbumRecord || !window.artBook?.isActive?.()) return;
+    const artMount = view.querySelector('[data-art-book-mount]');
+    if (!artMount) return;
+    window.artBook.mount(artMount, currentAlbumRecord, photoMap, {
+      editing: document.body.classList.contains('edit-mode'),
+      onOpenPhoto: (pid, ids, options) => openPhoto(pid, ids, options)
+    });
+  }
+
   function renderAlbum(id) {
     const album = albums.find(item => item.id === id);
     if (!album || (album.hidden && !document.body.classList.contains('edit-mode'))) { location.hash = '#albums'; return; }
+    currentAlbumRecord = album;
+    const enteredNewAlbum = lastEnteredAlbumId !== album.id;
+    lastEnteredAlbumId = album.id;
+    if (enteredNewAlbum) {
+      window.artBook?.setActive?.(album.defaultView === 'corridor', { animate: false });
+    }
     activeView = 'album';
     renderedPage = '#album/' + encodeURIComponent(album.id);
     setSidebar(album.title, 'album');
@@ -524,9 +544,11 @@
     // 胶片分类浏览时显示暗盒抽片；编辑模式仍使用原画册，以便原位编辑。
     if (window.filmRoll?.isFilm(album) && !document.body.classList.contains('edit-mode')) {
       albumLayout.observe(null);
-      view.innerHTML = window.filmRoll.render(album, albumPhotos);
+      view.innerHTML = `${window.filmRoll.render(album, albumPhotos)}<div class="art-book-mount" data-art-book-mount></div>`;
       window.filmRoll.mount(view.querySelector('[data-film-stage]'));
       bindPhotoButtons(album.photos, album.id);
+      window.artBook?.warmAlbum?.(album, photoMap);
+      mountArtBookInView();
       return;
     }
     const itemsMarkup = albumPhotos.map((photo, index) => {
@@ -535,7 +557,7 @@
       const loading = index < 16 ? '' : ' loading="lazy"';
       return `<button type="button" class="album-sheet-photo" data-photo="${escape(photo.id)}"${ratioAttr} aria-label="放大照片：${escape(photo.title)}"><img src="${escape(photo.src)}" alt="${escape(photo.alt)}"${loading} decoding="async"></button>`;
     }).join('');
-    view.innerHTML = `<header class="album-sheet-heading"><h2>${escape(album.date || (album.month ? `MONTH ${number(album.month)}` : 'UNDATED'))}</h2><span>${number(albumPhotos.length)} PHOTOGRAPHS</span></header><div class="album-sheet-bar"><a class="back-link" href="#albums"><span aria-hidden="true">←</span> 回到相册</a></div><article class="album-sheet" data-album-sheet="${escape(album.id)}"><div class="album-sheet-photos">${itemsMarkup || '<p class="album-sheet-empty">这一册还没有照片。</p>'}</div><footer class="album-end"><span>end</span><span>PAGE 01</span></footer></article>`;
+    view.innerHTML = `<header class="album-sheet-heading"><h2>${escape(album.date || (album.month ? `MONTH ${number(album.month)}` : 'UNDATED'))}</h2><span>${number(albumPhotos.length)} PHOTOGRAPHS</span></header><div class="album-sheet-bar"><a class="back-link" href="#albums"><span aria-hidden="true">←</span> 回到相册</a></div><article class="album-sheet" data-album-sheet="${escape(album.id)}"><div class="album-sheet-photos">${itemsMarkup || '<p class="album-sheet-empty">这一册还没有照片。</p>'}</div><footer class="album-end"><span>end</span><span>PAGE 01</span></footer></article><div class="art-book-mount" data-art-book-mount></div>`;
     const sheet = view.querySelector('[data-album-sheet]');
     albumLayout.observe(sheet.querySelector('.album-sheet-photos'));
     window.albumBooks.palette(album, photoMap).then(color => {
@@ -546,6 +568,8 @@
       sheet.dataset.paletteReady = 'true';
     });
     bindPhotoButtons(album.photos, album.id);
+    window.artBook?.warmAlbum?.(album, photoMap);
+    mountArtBookInView();
   }
 
   function renderRandom() {
@@ -618,7 +642,12 @@
   };
 
   function renderPage(hash) {
-    if (!hash.startsWith('#album/')) albumLayout.observe(null);
+    if (!hash.startsWith('#album/')) {
+      albumLayout.observe(null);
+      currentAlbumRecord = null;
+      lastEnteredAlbumId = null;
+      window.artBook?.unmount?.({ resetActive: true });
+    }
     if (hash.startsWith('#album/')) {
       const id = safeDecode(hash.slice(7));
       if (id === null) { location.replace('#albums'); return; }
@@ -725,6 +754,7 @@
         });
       });
     } else if (activeView === 'album') {
+      if (window.artBook?.isActive?.()) return;
       const sheet = view.querySelector('[data-album-sheet]');
       if (sheet) {
         // 画册保持精确盒几何，用柔和的渐显与顶部纸面展开营造翻页感。
@@ -1535,6 +1565,9 @@
     },
     openPhoto(id, ids, options) {
       openPhoto(id, ids, options);
+    },
+    mountArtBook() {
+      mountArtBookInView();
     },
     refresh(all = false) {
       photoMap.clear();

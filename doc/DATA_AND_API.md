@@ -67,6 +67,8 @@
 | `curated` | `boolean` | 否 | 是否加入「精选相册」（全站快照校验上限最多 `6` 本；置顶于「全部相册」顶部杂志封面展区并收录进系统锁死分类 `__curated__`，与 `starred` 完全独立） |
 | `curatedOrder` | `number` | 否 | 精选相册槽位排序整数（`0..99`），决定其在 `1–6` 号杂志封面风格槽位中的排列顺序 |
 | `hidden` | `boolean` | 否 | 是否隐藏相册（访客浏览模式下隐藏本相册及仅归属本相册的照片，编辑模式半透明可见） |
+| `defaultView` | `string` | 否 | 从主页进入该相册时的默认展示形式：`'sheet'`（图片平铺，缺省值）或 `'corridor'`（艺术走廊） |
+| `artBook` | `object` | 否 | 艺术走廊策展配置：`{ mode: 'corridor', length: 1.5..24, bg?: '#rrggbb', bgZones?: { id, x, w, color }[<=24], hiddenMeta?: ('title'\|'desc'\|'count'\|'date')[], items: ({ id, type: 'photo', photoId, x, y, w, h, z? } \| { id, type: 'text', text, metaKey?, fontSize?, align?, color?, x, y, w, h, z? })[<=180] }` |
 | `film` | `object` | 否 | 胶片分类专属配置：`{ type: 'color'\|'bw'\|'slide'\|'cine', iso: 1..6400, color?: '#rrggbb', band?: '#rrggbb' }` |
 | `coverStyle` | `object` | 否 | 非胶片精装书封面毛玻璃配置：`{ none?: boolean, colors?: string[1..3]('#rrggbb'), seed?: integer(1..2147483647) }`（`none: true` 时为无色晕纯白硬壳） |
 | `featured` / `test` | `boolean` | 否 | 兼容初始示例数据与 14 本月份测试空册的辅助标记 |

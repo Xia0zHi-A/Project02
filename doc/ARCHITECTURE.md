@@ -12,7 +12,7 @@
 
 | 文件 / 目录 | 核心职责 | 主要依赖 / 暴露全局对象 | 修改风险 |
 |---|---|---|---|
-| `index.html` | 页面骨架、导航栏、侧栏、照片详情 `<dialog>`、口令输入 `<dialog>` | 按固定顺序加载 10 个 CSS 与 12 个 `defer` JS | 中：`data-*` 属性为 JS 钩子，改名须同步脚本 |
+| `index.html` | 页面骨架、导航栏、侧栏、照片详情 `<dialog>`、口令输入 `<dialog>` | 按固定顺序加载 11 个 CSS 与 13 个 `defer` JS | 中：`data-*` 属性为 JS 钩子，改名须同步脚本 |
 | `styles.css` | 全局设计 Token、顶栏、侧栏、月引导栏、分类大标题、关于页、页脚与响应式断点 | `:root` 变量 | 中：全局选择器影响全站 |
 | `data.js` | 默认作者信息、4 本示例相册、14 本月份测试空册与 12 张示例照片 | 写入 `window.ARCHIVE` | 低：纯初始种子数据 |
 | `gallery-data.js` | 「照片」页默认推荐首图、顺序与示例图原始像素尺寸表 | 写入 `window.PHOTO_GALLERY` | 低：纯配置数据 |
@@ -24,6 +24,7 @@
 | `photo-viewer.js` / `.css` | 照片详情页编辑式版式、手机窄屏动态贴底留白与 2×2 EXIF 排布、异步延迟 PS 风格 `512×208` RGB 直方图与 `440×360` 校色仪色彩矢量圆盘计算（16 张 LRU 缓存） | 依赖 `window.photoExif`；暴露 `window.photoViewer` | 中：改详情版式需同步核查 `alignDetailTech()` |
 | `photo-gallery.js` / `.css` | 「照片」页 sticky 首屏大图随滚动收拢至跨列瀑布流、S/M/L 列宽 FLIP 动画、编辑态拖拽换位与设首图 | 依赖 `window.PHOTO_GALLERY`、`window.archiveEditor`；暴露 `window.photoGallery` | 中：滚动阻尼与编辑态布局分支较多 |
 | `random-camera.js` / `.css` | `#random` 拟物拍立得相机快门闪光、相纸吐出显影与桌面/手机防重叠随机散布（最多保留 14 张） | 暴露 `window.randomCamera` | 低：独立挂载于视图容器 |
+| `art-book.js` / `.css` | 「艺术走廊」横向长卷展陈、滚动漫游与进度条、自由拖拽/缩放排版、局部展区染色与默认视图切换 | 依赖 `window.archiveEditor`；暴露 `window.artBook` | 中：与相册路由、编辑态切换及滚动补偿联动 |
 | `script.js` | 主控制器：路由状态机、转场动画、侧栏同步、月引导栏、画册等高齐边算法、详情开关/翻页、关键词防抖自动保存与 EXIF 表单 | 暴露 `window.albumLayout`、`window.archiveUI` | 高：全站交互枢纽 |
 | `editor.js` / `.css` | 暗房原位编辑系统：分类 Popover 增改删、相册原位编辑、滚轮日期、EXIF 日期同步、封面/暗盒配色器、照片拖拽与自适应压缩导入、关于页多图与自定义文本框编辑 | 依赖 `window.archiveStore`、`window.archiveUI`；暴露 `window.archiveEditor` | 高：编辑状态、上传队列与撤销快照集中于此 |
 | `mode-switcher.js` / `.css` | 日间 / 编辑 / 夜间三段胶囊开关、夜间模式 Token、详情页竖向停靠形态、退出编辑前自动触发保存 | 监听 `archive:mode`，调用 `window.archiveEditor.complete()` | 低 |
@@ -32,7 +33,7 @@
 | `deploy/api.cjs` | 线上编辑接口服务（`/api/health`、`/api/archive`、`/api/upload`），含 Bearer 定长口令比对、图像魔数校验、内容哈希落盘、孤儿照片清理与 3 版本备份轮转 | Node 内置模块（兼容 Node 12+） | 高：生产环境唯一后端 |
 | `deploy/build.cjs` & `zip.cjs` | 白名单复制前端静态产物至 `deploy/dist/` 并使用纯内置 `zlib` 生成正斜杠路径 `xiaozhi-site.zip` | Node 内置模块 | 低 |
 | `deploy/setup.sh` | 阿里云轻量服务器（Ubuntu / CentOS / Alibaba Cloud Linux）一键幂等部署脚本（Nginx + systemd 安全沙箱 + 防火墙/SELinux） | Linux 系统环境 | 中：直接决定生产环境拓扑 |
-| `tests/*.browser.cjs` | 6 套零 npm 依赖的自动化回归脚本，通过原生 WebSocket 直连无头 Microsoft Edge CDP 协议验证功能与几何布局 | 本机 Edge + Node 22+ | 低 |
+| `tests/*.browser.cjs` | 7 套零 npm 依赖的自动化回归脚本，通过原生 WebSocket 直连无头 Microsoft Edge CDP 协议验证功能与几何布局 | 本机 Edge + Node 22+ | 低 |
 
 ## 3. 资源加载顺序与解耦机制
 
@@ -47,6 +48,7 @@ data.js
       ├─▶ gallery-data.js      （注册 window.PHOTO_GALLERY）
       ├─▶ photo-gallery.js     （注册 window.photoGallery）
       ├─▶ random-camera.js     （注册 window.randomCamera）
+      ├─▶ art-book.js          （注册 window.artBook）
       └─▶ script.js            （await archiveStore.ready → 注册 window.albumLayout / archiveUI → 首屏路由渲染）
            └─▶ editor.js       （await archiveStore.ready → 注册 window.archiveEditor → 解锁编辑按钮）
                 └─▶ mode-switcher.js （恢复日/夜偏好，绑定三段模式切换）

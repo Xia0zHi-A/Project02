@@ -130,6 +130,17 @@
     toggle.setAttribute('aria-checked', String(enabled));
     categoryNav.querySelector('.category-inline-form')?.remove();
     document.querySelector('meta[name="theme-color"]').content = enabled ? '#191a1b' : '#f6f6f6';
+    if (window.artBook?.isActive?.()) {
+      const state = window.artBook.getState?.();
+      const curAlbum = state?.albumId ? archive.albums.find(a => a.id === state.albumId) : null;
+      if (!enabled && curAlbum?.hidden) {
+        window.archiveUI.refresh();
+      } else {
+        window.artBook.syncEditMode(enabled);
+      }
+      document.dispatchEvent(new Event('archive:mode'));
+      return;
+    }
     window.archiveUI.refresh();
     document.dispatchEvent(new Event('archive:mode'));
   }
@@ -143,6 +154,10 @@
   toggle.parentElement.append(done);
   async function completeEditing() {
     if (busy || uploading) return false;
+    if (window.artBook?.isDirty?.()) {
+      const saved = await window.artBook.save();
+      if (!saved) return false;
+    }
     if (window.photoGallery?.isDirty?.()) {
       const saved = await window.photoGallery.save();
       if (!saved) return false;
@@ -195,13 +210,23 @@
       if (photo.exif?.date && !merged.date) merged.date = photo.exif.date;
       photo.exif = merged;
       return commit(next, 'EXIF 信息已保存。', false, { keepView: Boolean(document.querySelector('[data-lightbox]')?.open) });
+    },
+    async saveArtBook(albumId, artBook, options = {}) {
+      if (!enabled) throw Error('仅编辑模式可保存艺术相册');
+      const next = store.snapshot();
+      const target = next.albums.find(item => item.id === albumId);
+      if (!target) return false;
+      target.artBook = artBook;
+      if (options.defaultView === 'corridor') target.defaultView = 'corridor';
+      else if (options.defaultView === 'sheet') delete target.defaultView;
+      return commit(next, '艺术展览已保存。', false, { keepView: true });
     }
   };
   function removeAlbumFromState(state, id) {
     const target = state.albums.find(album => album.id === id);
     if (!target) return false;
     state.albums = state.albums.filter(album => album.id !== id);
-    compactCuratedOrders(state.albums);
+    normalizeCuratedSlots(state.albums);
     const usedElsewhere = new Set(state.albums.flatMap(album => album.photos));
     const drop = new Set((target.photos || []).filter(photoId => !usedElsewhere.has(photoId)));
     if (drop.size) {
@@ -239,13 +264,44 @@
     await commit(state, '相册及相册内照片已删除。', true);
   }
   const MAX_CURATED_ALBUMS = 6;
-  function compactCuratedOrders(albumsList) {
-    const ordered = window.albumBooks?.sortCurated
-      ? window.albumBooks.sortCurated(albumsList)
-      : (albumsList || []).filter(a => a && a.curated === true).slice(0, MAX_CURATED_ALBUMS);
-    const rank = new Map(ordered.map((item, idx) => [item.id, idx]));
+  function resolveCuratedSlotArray(albumsList) {
+    if (window.albumBooks?.resolveCuratedSlots) {
+      return window.albumBooks.resolveCuratedSlots(albumsList);
+    }
+    const slots = Array(MAX_CURATED_ALBUMS).fill(null);
+    const curated = (albumsList || []).filter(a => a && a.curated === true).slice(0, MAX_CURATED_ALBUMS);
+    const overflow = [];
+    for (const item of curated) {
+      const idx = item.curatedOrder;
+      if (Number.isInteger(idx) && idx >= 0 && idx < MAX_CURATED_ALBUMS && !slots[idx]) slots[idx] = item;
+      else overflow.push(item);
+    }
+    for (const item of overflow) {
+      const free = slots.indexOf(null);
+      if (free >= 0) slots[free] = item;
+    }
+    return slots;
+  }
+  function firstFreeCuratedSlot(albumsList, excludeId = null) {
+    const used = new Set();
     for (const item of (albumsList || [])) {
-      if (item.curated === true && rank.has(item.id)) item.curatedOrder = rank.get(item.id);
+      if (!item || item.id === excludeId || item.curated !== true) continue;
+      if (Number.isInteger(item.curatedOrder) && item.curatedOrder >= 0 && item.curatedOrder < MAX_CURATED_ALBUMS) {
+        used.add(item.curatedOrder);
+      }
+    }
+    for (let i = 0; i < MAX_CURATED_ALBUMS; i++) {
+      if (!used.has(i)) return i;
+    }
+    return 0;
+  }
+  // 规范化精选相册槽位编号（0..5）：保留各相册已选定的样式槽位，仅清理越界/重复或非精选残留。
+  function normalizeCuratedSlots(albumsList) {
+    const slots = resolveCuratedSlotArray(albumsList);
+    const assigned = new Map();
+    slots.forEach((item, idx) => { if (item) assigned.set(item.id, idx); });
+    for (const item of (albumsList || [])) {
+      if (item.curated === true && assigned.has(item.id)) item.curatedOrder = assigned.get(item.id);
       else delete item.curatedOrder;
     }
   }
@@ -280,12 +336,12 @@
         return;
       }
       target.curated = true;
-      target.curatedOrder = MAX_CURATED_ALBUMS + 10;
+      target.curatedOrder = firstFreeCuratedSlot(state.albums, id);
     } else {
       delete target.curated;
       delete target.curatedOrder;
     }
-    compactCuratedOrders(state.albums);
+    normalizeCuratedSlots(state.albums);
     await commit(state, nextCurated ? '已加入精选相册。' : '已移出精选相册。', false);
   }
   async function toggleHomeAlbumHidden(badge, event) {
@@ -334,7 +390,7 @@
   function parseTags(raw) {
     return [...new Set(String(raw || '').split(/[,，#\s]+/).map(value => value.trim()).filter(Boolean))];
   }
-  // 主页编辑模式：拖拽精选相册调整槽位顺序，松手后自动保存并切换对应槽位的杂志封面风格。
+  // 主页编辑模式：拖拽精选相册到 6 个固定样式槽位（含占位提示或已有相册），松手后立即应用目标位置杂志样式并保存。
   function bindCuratedDrag(grid) {
     if (!grid || grid.dataset.curatedDragBound) return;
     grid.dataset.curatedDragBound = 'true';
@@ -345,16 +401,25 @@
       if (event.target.closest('[data-delete-home-album], [data-star-home-album], [data-curate-home-album], [data-hide-home-album]')) return;
       const sourceEl = event.target.closest('.curated-card');
       if (!sourceEl || !grid.contains(sourceEl)) return;
-      const cardsNow = [...grid.querySelectorAll('.curated-card')];
-      if (cardsNow.length < 2) return;
+      const slotsNow = [...grid.querySelectorAll('[data-curated-slot]')];
+      if (slotsNow.length < 2) return;
+      const sourceAlbumId = sourceEl.dataset.album;
+      const sourceSlotIdx = Number(sourceEl.dataset.curatedSlot);
+      if (!sourceAlbumId || !Number.isInteger(sourceSlotIdx)) return;
       activeDragCleanup?.();
       const pointerId = event.pointerId;
       const isTouch = event.pointerType === 'touch';
       const startX = event.clientX;
       const startY = event.clientY;
-      const initialOrder = cardsNow.map(el => el.dataset.album);
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-      let started = false, ghost = null, offsetX = 0, offsetY = 0, lastSwapAt = 0, holdTimer = 0;
+      let started = false, ghost = null, offsetX = 0, offsetY = 0, holdTimer = 0;
+      let hoveredSlotEl = null;
+
+      const setHoveredSlot = next => {
+        if (hoveredSlotEl === next) return;
+        hoveredSlotEl?.classList.remove('is-drop-target');
+        hoveredSlotEl = next;
+        hoveredSlotEl?.classList.add('is-drop-target');
+      };
 
       const beginDrag = () => {
         if (started) return;
@@ -376,45 +441,13 @@
       };
 
       const findTarget = (x, y) => {
-        const nodes = [...grid.querySelectorAll('.curated-card')];
+        const nodes = [...grid.querySelectorAll('[data-curated-slot]')];
         for (const node of nodes) {
           if (node === sourceEl) continue;
           const r = node.getBoundingClientRect();
-          if (x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8) return { node, nodes };
+          if (x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8) return node;
         }
         return null;
-      };
-
-      const updateSwap = (x, y) => {
-        const now = performance.now();
-        if (now - lastSwapAt < 70) return;
-        const hit = findTarget(x, y);
-        if (!hit) return;
-        const { node: target, nodes } = hit;
-        const fromIdx = nodes.indexOf(sourceEl);
-        const toIdx = nodes.indexOf(target);
-        if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
-        const before = new Map();
-        if (!reduced.matches) nodes.forEach(n => before.set(n, n.getBoundingClientRect()));
-        if (fromIdx < toIdx) target.after(sourceEl);
-        else target.before(sourceEl);
-        lastSwapAt = now;
-        if (!reduced.matches) {
-          [...grid.querySelectorAll('.curated-card')].forEach(n => {
-            if (n === sourceEl) return;
-            const prev = before.get(n);
-            if (!prev) return;
-            const next = n.getBoundingClientRect();
-            const dx = prev.left - next.left;
-            const dy = prev.top - next.top;
-            if (Math.hypot(dx, dy) > 1) {
-              n.animate([
-                { transform: `translate3d(${dx}px, ${dy}px, 0)` },
-                { transform: 'none' }
-              ], { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-            }
-          });
-        }
       };
 
       const onPointerMove = e => {
@@ -434,13 +467,13 @@
           ghost.style.left = `${e.clientX - offsetX}px`;
           ghost.style.top = `${e.clientY - offsetY}px`;
         }
-        updateSwap(e.clientX, e.clientY);
+        setHoveredSlot(findTarget(e.clientX, e.clientY));
       };
 
       const onTouchMove = e => { if (started && e.cancelable) e.preventDefault(); };
       const onContextMenu = e => { if (started) e.preventDefault(); };
 
-      const cleanup = async (saveOrder, revertOrder) => {
+      const cleanup = async (saveOrder, revertOrder, endPos = null) => {
         clearTimeout(holdTimer); holdTimer = 0;
         window.removeEventListener('pointermove', onPointerMove);
         window.removeEventListener('pointerup', onPointerUp);
@@ -449,31 +482,32 @@
         window.removeEventListener('contextmenu', onContextMenu);
         if (activeDragCleanup === abortCleanup) activeDragCleanup = null;
         const wasStarted = started;
+        const dropTarget = endPos ? (findTarget(endPos.x, endPos.y) || hoveredSlotEl) : hoveredSlotEl;
         started = false;
+        setHoveredSlot(null);
         ghost?.remove(); ghost = null;
         sourceEl.classList.remove('is-dragging');
         document.body.classList.remove('is-reordering');
         if (!wasStarted) return;
         suppressCuratedClickUntil = performance.now() + 260;
-        const nextOrder = [...grid.querySelectorAll('.curated-card')].map(el => el.dataset.album);
-        const changed = nextOrder.length === initialOrder.length && nextOrder.some((id, idx) => id !== initialOrder[idx]);
-        if (revertOrder || !saveOrder || !changed) {
-          if (changed) {
-            const byId = new Map([...grid.querySelectorAll('.curated-card')].map(el => [el.dataset.album, el]));
-            initialOrder.forEach(id => { const node = byId.get(id); if (node) grid.append(node); });
-          }
-          return;
-        }
+        if (revertOrder || !saveOrder || !dropTarget) return;
+        const targetSlotIdx = Number(dropTarget.dataset.curatedSlot);
+        if (!Number.isInteger(targetSlotIdx) || targetSlotIdx < 0 || targetSlotIdx >= MAX_CURATED_ALBUMS || targetSlotIdx === sourceSlotIdx) return;
         const state = store.snapshot();
-        nextOrder.forEach((id, idx) => {
-          const item = state.albums.find(a => a.id === id);
-          if (item && item.curated) item.curatedOrder = idx;
-        });
-        compactCuratedOrders(state.albums);
-        await commit(state, '精选相册顺序已更新。', false);
+        const slots = resolveCuratedSlotArray(state.albums);
+        const srcAlbum = state.albums.find(a => a.id === sourceAlbumId && a.curated === true);
+        if (!srcAlbum) return;
+        const occupant = slots[targetSlotIdx];
+        srcAlbum.curatedOrder = targetSlotIdx;
+        if (occupant && occupant.id !== srcAlbum.id) {
+          const dstAlbum = state.albums.find(a => a.id === occupant.id && a.curated === true);
+          if (dstAlbum) dstAlbum.curatedOrder = sourceSlotIdx;
+        }
+        normalizeCuratedSlots(state.albums);
+        await commit(state, `已应用样式 ${String(targetSlotIdx + 1).padStart(2, '0')}。`, false);
       };
 
-      const onPointerUp = e => { if (e.pointerId === pointerId) cleanup(true, false); };
+      const onPointerUp = e => { if (e.pointerId === pointerId) cleanup(true, false, { x: e.clientX, y: e.clientY }); };
       const onPointerCancel = e => { if (e.pointerId === pointerId) cleanup(false, true); };
       const abortCleanup = () => cleanup(false, true);
       activeDragCleanup = abortCleanup;
@@ -499,6 +533,10 @@
     if (enabled) {
       document.querySelectorAll('[data-curated-grid]').forEach(bindCuratedDrag);
     }
+    if (window.artBook?.isActive?.()) {
+      window.artBook.syncEditMode(enabled);
+      return;
+    }
     const sheet=document.querySelector('[data-album-sheet]');
     if (enabled && document.querySelector('[data-about-image]')) mountAbout();
     if(!enabled || !sheet) return;
@@ -509,10 +547,10 @@
     const initialFolded = typeof album.folded === 'boolean'
       ? album.folded
       : Boolean(window.albumBooks?.defaultFolded?.(album, archive.albums));
-    draft={album:structuredClone(album),date,added:[],folded:initialFolded,foldedTouched:typeof album.folded === 'boolean',starred:Boolean(album.starred),curated:Boolean(album.curated),hidden:Boolean(album.hidden),firstExifDate:''};
+    draft={album:structuredClone(album),date,added:[],folded:initialFolded,foldedTouched:typeof album.folded === 'boolean',starred:Boolean(album.starred),curated:Boolean(album.curated),hidden:Boolean(album.hidden),defaultView:album.defaultView === 'corridor' ? 'corridor' : 'sheet',firstExifDate:''};
     const toolbar=document.createElement('form');
     toolbar.id='inline-album-form'; toolbar.dataset.albumForm=''; toolbar.className='inline-album-toolbar';
-    toolbar.innerHTML='<span class="editor-error" role="alert"></span><button type="button" class="editor-action editor-exif-sync" data-sync-exif-date hidden title="按第一张照片的 EXIF 拍摄日期同步相册日期">同步首图日期</button><button type="button" class="editor-action editor-cover-toggle" data-cover-picker-toggle aria-expanded="false" hidden title="自定义相册封面的毛玻璃配色与随机分布"><span class="editor-cover-dot" data-cover-dot aria-hidden="true"></span>封面配色</button><button type="button" class="editor-action editor-hide-toggle" data-hide-toggle aria-pressed="false" title="隐藏该相册及相册内照片，仅在编辑模式可见"></button><button type="button" class="editor-action editor-star-toggle" data-star-toggle aria-pressed="false" title="星标该相册，封面右下角盖星标印章且侧封标题变为金色"></button><button type="button" class="editor-action editor-curated-toggle" data-curated-toggle aria-pressed="false" title="加入精选相册分类并置顶展示（最多 6 本）"></button><button type="button" class="editor-action editor-fold-toggle" data-fold-toggle aria-pressed="false" title="切换该相册在主页书架上的默认折叠或展开状态"></button><button type="button" class="editor-action editor-danger" data-delete-album>删除相册</button><button type="button" class="editor-action" data-editor-cancel>取消修改</button><button type="submit" class="editor-action editor-primary">保存修改</button>';
+    toolbar.innerHTML='<span class="editor-error" role="alert"></span><button type="button" class="editor-action editor-exif-sync" data-sync-exif-date hidden title="按第一张照片的 EXIF 拍摄日期同步相册日期">同步首图日期</button><button type="button" class="editor-action editor-cover-toggle" data-cover-picker-toggle aria-expanded="false" hidden title="自定义相册封面的毛玻璃配色与随机分布"><span class="editor-cover-dot" data-cover-dot aria-hidden="true"></span>封面配色</button><button type="button" class="editor-action editor-hide-toggle" data-hide-toggle aria-pressed="false" title="隐藏该相册及相册内照片，仅在编辑模式可见"></button><button type="button" class="editor-action editor-star-toggle" data-star-toggle aria-pressed="false" title="星标该相册，封面右下角盖星标印章且侧封标题变为金色"></button><button type="button" class="editor-action editor-curated-toggle" data-curated-toggle aria-pressed="false" title="加入精选相册分类并置顶展示（最多 6 本）"></button><button type="button" class="editor-action editor-fold-toggle" data-fold-toggle aria-pressed="false" title="切换该相册在主页书架上的默认折叠或展开状态"></button><button type="button" class="editor-action editor-view-toggle" data-default-view-toggle aria-pressed="false" title="选择从主页进入该相册时的默认呈现形式（图片平铺或艺术走廊）"></button><button type="button" class="editor-action editor-danger" data-delete-album>删除相册</button><button type="button" class="editor-action" data-editor-cancel>取消修改</button><button type="submit" class="editor-action editor-primary">保存修改</button>';
     const bar=document.querySelector('.album-sheet-bar');
     if (bar) bar.append(toolbar); else sheet.before(toolbar);
     const exifSyncBtn = toolbar.querySelector('[data-sync-exif-date]');
@@ -573,6 +611,18 @@
       draft.foldedTouched = true;
       syncFoldToggle();
     });
+    const viewToggle = toolbar.querySelector('[data-default-view-toggle]');
+    const syncViewToggle = () => {
+      const isCorridor = draft.defaultView === 'corridor';
+      viewToggle.setAttribute('aria-pressed', String(isCorridor));
+      viewToggle.textContent = isCorridor ? '进入：艺术走廊' : '进入：图片平铺';
+    };
+    viewToggle.addEventListener('click', () => {
+      if (busy || uploading) return;
+      draft.defaultView = draft.defaultView === 'corridor' ? 'sheet' : 'corridor';
+      syncViewToggle();
+    });
+    syncViewToggle();
     document.querySelector('[data-page-title]').innerHTML=`<textarea data-inline-field form="inline-album-form" name="title" aria-label="相册名称" maxlength="100" rows="1" required>${esc(album.title)}</textarea>`;
     document.querySelector('[data-album-summary]').innerHTML=`<select data-inline-field form="inline-album-form" name="collection" aria-label="所属分类">${archive.collections.map(c=>`<option value="${esc(c.id)}" ${c.id===album.collection?'selected':''}>${esc(c.title)}</option>`).join('')}</select>`;
     document.querySelector('[data-album-summary] select').addEventListener('change', syncFoldToggle);
@@ -1491,18 +1541,38 @@
     else delete album.starred;
     if (draft.curated) {
       album.curated = true;
-      if (!Number.isInteger(album.curatedOrder)) album.curatedOrder = MAX_CURATED_ALBUMS + 10;
+      if (!Number.isInteger(album.curatedOrder) || album.curatedOrder < 0 || album.curatedOrder >= MAX_CURATED_ALBUMS) {
+        album.curatedOrder = firstFreeCuratedSlot(state.albums, album.id);
+      }
     } else {
       delete album.curated;
       delete album.curatedOrder;
     }
     if (draft.hidden) album.hidden = true;
     else delete album.hidden;
+    if (draft.defaultView === 'corridor') album.defaultView = 'corridor';
+    else delete album.defaultView;
     if (!album.photos.includes(album.cover)) album.cover = album.photos[0] || null;
+    if (album.artBook && album.artBook.mode === 'corridor' && Array.isArray(album.artBook.items)) {
+      const validSet = new Set(album.photos || []);
+      album.artBook = {
+        ...album.artBook,
+        items: album.artBook.items.filter(item => item.type !== 'photo' || validSet.has(item.photoId))
+      };
+    } else if (album.artBook && Array.isArray(album.artBook.pages)) {
+      const validSet = new Set(album.photos || []);
+      album.artBook = {
+        ...album.artBook,
+        pages: album.artBook.pages.map(page => ({
+          ...page,
+          items: (page.items || []).filter(item => item.type !== 'photo' || validSet.has(item.photoId))
+        }))
+      };
+    }
     state.photos.push(...draft.added.filter(photo => album.photos.includes(photo.id)).map(photo => ({ ...photo, collection: album.collection, tags: album.tags })));
     const index = state.albums.findIndex(item => item.id === album.id);
     if (index < 0) state.albums.push(album); else state.albums[index] = album;
-    compactCuratedOrders(state.albums);
+    normalizeCuratedSlots(state.albums);
     const currentDraft = draft;
     const onUploaded = (oldSrc, newUrl) => {
       if (draft !== currentDraft || !currentDraft) return;

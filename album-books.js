@@ -345,28 +345,27 @@
     return buildPaletteFromSample(result, album);
   }
 
-  // 毛玻璃非规律随机色晕渲染：无固定构图模板，每次按独立种子生成完全随机位置/大小/角度的柔光色团，
-  // 经多层高斯散射与半透明磨砂白雾叠加细微磨砂颗粒，呈现柔和通透的毛玻璃色彩层次。
-  function paintFrostedCanvas(width, height, colors, seed, strength, isSpine = false) {
-    const rng = makeRng(seed ^ (isSpine ? 0x517cc1b7 : 0x27d4eb2d));
-    const scaleRatio = Math.min(1, width / (isSpine ? 48 : 210));
-    const pad = Math.round((isSpine ? 28 : 48) * scaleRatio);
-    const rawW = width + pad * 2;
+  // 统一连体书衣毛玻璃渲染：将「侧封（spineW）+ 正封面（frontW）」绘制在同一张连续画布上，
+  // 经双层高斯漫射、柔和斜光与细微喷砂颗粒处理后再按接缝处无缝裁切，彻底消除侧封与正封面之间的色彩断层。
+  function paintFrostedJacket(spineW, frontW, height, colors, seed, strength) {
+    const totalW = spineW + frontW;
+    const rng = makeRng(seed ^ 0x27d4eb2d);
+    const scaleRatio = Math.min(1, frontW / 210);
+    const pad = Math.round(48 * scaleRatio);
+    const rawW = totalW + pad * 2;
     const rawH = height + pad * 2;
     const raw = document.createElement('canvas');
     raw.width = rawW;
     raw.height = rawH;
     const rctx = raw.getContext('2d');
 
-    // 为每册随机分配 3 色权重，使不同相册的色相主次也各不相同，彻底打破规律感。
     const weights = [0.45 + rng() * 0.9, 0.35 + rng() * 0.9, 0.25 + rng() * 0.85];
-    const totalW = weights[0] + weights[1] + weights[2];
+    const totalWgt = weights[0] + weights[1] + weights[2];
     const pickColor = () => {
-      let t = rng() * totalW;
+      let t = rng() * totalWgt;
       let idx = 0;
       if (t > weights[0]) { t -= weights[0]; idx = t > weights[1] ? 2 : 1; }
       const base = colors[idx];
-      // 30% 概率与另一色柔和混色，产生自然过渡的中间雾色
       if (rng() < 0.32) {
         const other = colors[(idx + 1 + Math.floor(rng() * 2)) % colors.length];
         const m = 0.25 + rng() * 0.5;
@@ -379,21 +378,29 @@
       return base;
     };
 
-    const count = isSpine ? 4 + Math.floor(rng() * 3) : 6 + Math.floor(rng() * 4);
-    const anchoredCount = isSpine ? 2 : 3;
+    const count = 7 + Math.floor(rng() * 4);
+    const spineRatio = spineW / totalW;
     for (let i = 0; i < count; i++) {
-      // 前几团落在封面任意随机区保证画面有色，其余自由漂移至边缘外形成不规则溢色。
-      const cx = i < anchoredCount ? (0.06 + rng() * 0.88) : (-0.16 + rng() * 1.32);
-      const cy = i < anchoredCount ? (0.06 + rng() * 0.88) : (-0.16 + rng() * 1.32);
-      const rx = (isSpine ? (0.55 + rng() * 0.85) : (0.20 + rng() * 0.44)) * width;
-      const ry = (isSpine ? (0.14 + rng() * 0.28) : (0.18 + rng() * 0.42)) * height;
+      // 前 2 团覆盖书脊与压槽附近，确保收起态书脊色泽饱满且向正封面自然漫溢过渡；其余自由分布整张连体书衣。
+      let cx, cy;
+      if (i < 2) {
+        cx = 0.02 + rng() * (spineRatio + 0.22);
+        cy = 0.08 + rng() * 0.84;
+      } else if (i < 5) {
+        cx = spineRatio * 0.6 + rng() * (0.92 - spineRatio * 0.6);
+        cy = 0.06 + rng() * 0.88;
+      } else {
+        cx = -0.14 + rng() * 1.28;
+        cy = -0.16 + rng() * 1.32;
+      }
+      const rx = (0.18 + rng() * 0.38) * totalW;
+      const ry = (0.18 + rng() * 0.42) * height;
       const angle = rng() * Math.PI * 2;
       const [r, g, b] = pickColor();
       const alpha = (0.42 + rng() * 0.44) * strength;
 
-      // 主不规则椭圆色团
       rctx.save();
-      rctx.translate(pad + cx * width, pad + cy * height);
+      rctx.translate(pad + cx * totalW, pad + cy * height);
       rctx.rotate(angle);
       rctx.scale(1, ry / Math.max(1, rx));
       const grad = rctx.createRadialGradient(0, 0, rx * 0.04, 0, 0, rx);
@@ -406,9 +413,8 @@
       rctx.fill();
       rctx.restore();
 
-      // 叠加偏心副叶色团，消除规整几何椭圆痕迹
-      if (!isSpine && rng() < 0.72) {
-        const subX = pad + (cx + (rng() - 0.5) * 0.24) * width;
+      if (rng() < 0.72) {
+        const subX = pad + (cx + (rng() - 0.5) * 0.20) * totalW;
         const subY = pad + (cy + (rng() - 0.5) * 0.22) * height;
         const subR = rx * (0.45 + rng() * 0.52);
         const subA = alpha * (0.5 + rng() * 0.35);
@@ -424,13 +430,12 @@
     }
 
     const canvas = document.createElement('canvas');
-    canvas.width = width;
+    canvas.width = totalW;
     canvas.height = height;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-    // 双层高斯漫射，模拟透过厚磨砂玻璃折射散开的柔润色彩（按画布比例自适应模糊半径）
-    const wideBlur = Math.max(4, Math.round((isSpine ? 14 : 26) * scaleRatio));
-    const midBlur = Math.max(2, Math.round((isSpine ? 7 : 12) * scaleRatio));
+    const wideBlur = Math.max(4, Math.round(26 * scaleRatio));
+    const midBlur = Math.max(2, Math.round(12 * scaleRatio));
     ctx.save();
     ctx.filter = `blur(${wideBlur}px) saturate(1.12)`;
     ctx.globalAlpha = 0.88;
@@ -440,30 +445,29 @@
     ctx.drawImage(raw, -pad, -pad);
     ctx.restore();
 
-    // 叠一层半透明毛玻璃柔雾光泽与轻斜向漫反射高光
+    // 整张连体书衣共用同一斜向柔雾光泽，接缝处亮度与色相完全一致
     const sheenAng = (rng() * 0.9 - 0.45) * Math.PI;
-    const dx = Math.cos(sheenAng) * width * 0.7;
-    const dy = Math.sin(sheenAng) * height * 0.7;
-    const veil = ctx.createLinearGradient(width * 0.5 - dx, height * 0.5 - dy, width * 0.5 + dx, height * 0.5 + dy);
+    const dx = Math.cos(sheenAng) * totalW * 0.65;
+    const dy = Math.sin(sheenAng) * height * 0.65;
+    const veil = ctx.createLinearGradient(totalW * 0.5 - dx, height * 0.5 - dy, totalW * 0.5 + dx, height * 0.5 + dy);
     veil.addColorStop(0, 'rgba(255,255,255,0.34)');
     veil.addColorStop(0.42, 'rgba(255,255,255,0.14)');
     veil.addColorStop(0.76, 'rgba(255,255,255,0.26)');
     veil.addColorStop(1, 'rgba(255,255,255,0.08)');
     ctx.fillStyle = veil;
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, 0, totalW, height);
 
-    // 标题与底部版次区铺一层极轻柔的乳白磨砂柔光，保证文字清晰且无生硬挖洞边界
-    if (!isSpine) {
-      const cushion = ctx.createRadialGradient(width * 0.45, height * 0.72, 6, width * 0.48, height * 0.72, width * 0.56);
-      cushion.addColorStop(0, 'rgba(255,255,255,0.32)');
-      cushion.addColorStop(0.65, 'rgba(255,255,255,0.12)');
-      cushion.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = cushion;
-      ctx.fillRect(0, 0, width, height);
-    }
+    // 标题与底部版次区铺一层轻柔乳白柔光（中心落在正封面中下区并自然渐变消散，绝不在接缝形成断层）
+    const cushionX = spineW + frontW * 0.48;
+    const cushionY = height * 0.72;
+    const cushion = ctx.createRadialGradient(cushionX, cushionY, 6, cushionX, cushionY, frontW * 0.54);
+    cushion.addColorStop(0, 'rgba(255,255,255,0.30)');
+    cushion.addColorStop(0.65, 'rgba(255,255,255,0.10)');
+    cushion.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = cushion;
+    ctx.fillRect(0, 0, totalW, height);
 
-    // 细腻的喷砂毛玻璃微颗粒质感（低对比度均匀细噪点）
-    const imgData = ctx.getImageData(0, 0, width, height);
+    const imgData = ctx.getImageData(0, 0, totalW, height);
     const data = imgData.data;
     const grainRng = makeRng(seed ^ 0x9e3779b9);
     for (let i = 0; i < data.length; i += 4) {
@@ -473,11 +477,25 @@
       data[i] = Math.max(0, Math.min(255, data[i] + g));
       data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + g));
       data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + g));
-      // 收敛最大不透明度，让纯白硬壳底色始终透出清透毛玻璃呼吸感
       data[i + 3] = Math.min(205, Math.round(a * 0.92));
     }
     ctx.putImageData(imgData, 0, 0);
-    return canvas.toDataURL('image/png');
+
+    // 无缝裁切为左侧侧封（0..spineW）与右侧正封面（spineW..totalW）
+    const spineCanvas = document.createElement('canvas');
+    spineCanvas.width = spineW;
+    spineCanvas.height = height;
+    spineCanvas.getContext('2d').drawImage(canvas, 0, 0, spineW, height, 0, 0, spineW, height);
+
+    const coverCanvas = document.createElement('canvas');
+    coverCanvas.width = frontW;
+    coverCanvas.height = height;
+    coverCanvas.getContext('2d').drawImage(canvas, spineW, 0, frontW, height, 0, 0, frontW, height);
+
+    return {
+      spine: spineCanvas.toDataURL('image/png'),
+      cover: coverCanvas.toDataURL('image/png')
+    };
   }
 
   function renderFrostedWash(albumId, paletteInfo, albumTitle = '') {
@@ -489,10 +507,8 @@
     const key = `${albumId}|${seed}|${empty ? 1 : 0}|${custom ? 1 : 0}|${colorKey}`;
     if (washCache.has(key)) return washCache.get(key);
     const strength = empty ? 0.58 : (custom ? 1.04 : 0.95);
-    // 毛玻璃光晕本身经重度高斯模糊，按约 0.54x 离屏尺寸绘制可提速 4–6 倍且视觉无损。
-    const cover = paintFrostedCanvas(112, 124, colors, seed, strength, false);
-    const spine = paintFrostedCanvas(28, 124, colors, seed, strength * 0.92, true);
-    const result = { cover, spine, seed };
+    const jacket = paintFrostedJacket(28, 112, 124, colors, seed, strength);
+    const result = { cover: jacket.cover, spine: jacket.spine, seed };
     washCache.set(key, result);
     if (washCache.size > 96) washCache.delete(washCache.keys().next().value);
     return result;
@@ -501,7 +517,7 @@
   function renderCoverPreview(hexColors, seed, empty = false) {
     const expanded = expandPaletteColors(hexColors) || [[182, 194, 206], [212, 218, 224], [198, 206, 201]];
     const s = Number.isInteger(seed) && seed > 0 ? seed : hashSeed(`preview|${expanded.map(c => c.join(',')).join(';')}`);
-    return paintFrostedCanvas(112, 124, expanded, s, empty ? 0.62 : 1.04, false);
+    return paintFrostedJacket(28, 112, 124, expanded, s, empty ? 0.62 : 1.04).cover;
   }
 
   // 书脊厚度按照片数采用轻盈克制的递增曲线（20px 空册 ~ 74px 厚精装画册），保留区分度同时避免厚重臃肿。
@@ -538,6 +554,14 @@
   }
 
   const MAX_CURATED_ALBUMS = 6;
+  const MAG_SLOT_HINTS = [
+    { slot: 1, name: '极简白框' },
+    { slot: 2, name: '暖米海报' },
+    { slot: 3, name: '高定白顶' },
+    { slot: 4, name: '瑞士多图' },
+    { slot: 5, name: '潮流生活' },
+    { slot: 6, name: '猩红满幅' }
+  ];
   const STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.16l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93Z"/></svg>';
   const CURATE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.6 9.4 21.5 12 14.6 14.6 12 21.5 9.4 14.6 2.5 12 9.4 9.4Z"/></svg>';
   const BARCODE_SVG = '<svg class="mag5-barcode" viewBox="0 0 20 68" aria-hidden="true"><rect x="1" y="2" width="1.6" height="64"/><rect x="4" y="2" width="0.9" height="64"/><rect x="6" y="2" width="2.2" height="64"/><rect x="9.6" y="2" width="1.1" height="64"/><rect x="12" y="2" width="0.8" height="64"/><rect x="14" y="2" width="2.1" height="64"/><rect x="17.2" y="2" width="1.2" height="64"/></svg>';
@@ -574,9 +598,9 @@
     return `<a class="album-card album-book ${foldClass}${starClass}${curatedClass}${hiddenClass}" data-album="${esc(album.id)}" data-folded="${folded ? 'true' : 'false'}"${folded ? ' aria-expanded="false"' : ''} data-starred="${starred ? 'true' : 'false'}" data-curated="${curated ? 'true' : 'false'}" data-hidden="${hidden ? 'true' : 'false'}" href="#album/${encodeURIComponent(album.id)}" style="--book-thickness:${thickness}px" aria-label="打开相册：${esc(album.title)}${hidden ? '，已隐藏' : ''}${curated ? '，精选相册' : ''}${starred ? '，已星标' : ''}，${album.photos.length} 张照片"><span class="book-spine">${spineHidden}<span class="book-spine-title">${esc(album.title)}</span><span class="book-spine-count">${spineDay(album)}</span></span><span class="book-front">${hiddenTag}${badges}<span class="book-window">${coverPhoto ? `<img src="${esc(coverPhoto.src)}" alt="${esc(coverPhoto.alt)}" width="240" height="160" loading="${folded ? 'lazy' : 'eager'}" decoding="async">` : '<span class="book-empty">NO PHOTOGRAPHS</span>'}</span><span class="book-title">${esc(album.title)}</span><span class="book-edition">${esc(album.english || 'PHOTO ARCHIVE')}<span>${String(album.photos.length).padStart(2,'0')} PHOTOS</span></span>${starStamp}</span><span class="book-front book-back" aria-hidden="true"><span class="book-window">${coverPhoto ? `<img src="${esc(coverPhoto.src)}" alt="${esc(coverPhoto.alt)}" width="240" height="160" loading="lazy" decoding="async">` : '<span class="book-empty">NO PHOTOGRAPHS</span>'}</span><span class="book-title">${esc(album.title)}</span><span class="book-edition">${esc(album.english || 'PHOTO ARCHIVE')}<span>${String(album.photos.length).padStart(2,'0')} PHOTOS</span></span>${starStamp}</span></a>`;
   }
 
-  function sortCurated(albums) {
+  function resolveCuratedSlots(albums) {
     const dateKey = album => album.date || (album.month ? `0001-${String(album.month).padStart(2, '0')}-01` : '0000-00-00');
-    return (albums || [])
+    const curated = (albums || [])
       .map((album, index) => ({ album, index }))
       .filter(({ album }) => Boolean(album?.curated))
       .sort((a, b) => {
@@ -586,6 +610,25 @@
       })
       .slice(0, MAX_CURATED_ALBUMS)
       .map(item => item.album);
+    const slots = Array(MAX_CURATED_ALBUMS).fill(null);
+    const overflow = [];
+    for (const album of curated) {
+      const idx = album.curatedOrder;
+      if (Number.isInteger(idx) && idx >= 0 && idx < MAX_CURATED_ALBUMS && !slots[idx]) {
+        slots[idx] = album;
+      } else {
+        overflow.push(album);
+      }
+    }
+    for (const album of overflow) {
+      const free = slots.indexOf(null);
+      if (free >= 0) slots[free] = album;
+    }
+    return slots;
+  }
+
+  function sortCurated(albums) {
+    return resolveCuratedSlots(albums).filter(Boolean);
   }
 
   function curatedPhotosFor(album, photoMap) {
@@ -611,118 +654,97 @@
         dot: `${m[1]}.${m[2]}.${m[3]}`,
         cn: `${m[1]}年${Number(m[2])}月${Number(m[3])}日`,
         monthYear: `${months[monthIdx]}/${m[1]}`,
-        short: `${m[1]}.${m[2]}`,
-        year: m[1],
-        monthAbbr: months[monthIdx]
+        short: `${m[1]}.${m[2]}`
       };
     }
     const mo = Number(album.month);
     if (mo >= 1 && mo <= 12) {
-      const abbr = months[mo - 1];
+      const mText = `${String(mo).padStart(2, '0')}月`;
       return {
-        dot: `${abbr} · ARCHIVE`,
-        cn: `${mo}月影像`,
-        monthYear: abbr,
-        short: abbr,
-        year: 'ARCHIVE',
-        monthAbbr: abbr
+        dot: mText,
+        cn: `${mo}月`,
+        monthYear: mText,
+        short: mText
       };
     }
-    return {
-      dot: 'UNDATED',
-      cn: '影像档案',
-      monthYear: 'ARCHIVE',
-      short: 'ARCHIVE',
-      year: 'ARCHIVE',
-      monthAbbr: 'ISSUE'
-    };
+    return { dot: '', cn: '', monthYear: '', short: '' };
   }
 
   function magPhotoMarkup(photo, extraClass = '') {
-    if (!photo) return `<span class="mag-photo-empty${extraClass ? ' ' + extraClass : ''}">NO PHOTO</span>`;
+    if (!photo) return `<span class="mag-photo-empty${extraClass ? ' ' + extraClass : ''}" aria-hidden="true"></span>`;
     return `<img class="${extraClass}" src="${esc(photo.src)}" alt="${esc(photo.alt || '')}" loading="eager" decoding="async" draggable="false">`;
   }
 
-  // 精选相册 6 槽位杂志封面：1 极简白框、2 暖米海报、3 高定白头、4 瑞士灰多图拼贴、5 潮流生活黄字条码、6 红字满幅时尚。
-  function curatedCard(album, photoMap, slotIndex) {
+  // 编辑模式 6 个杂志样式占位提示卡片：未占用槽位显示样式示意，允许直接拖入应用该位置样式。
+  function curatedPlaceholder(slotIndex) {
     const slot = (slotIndex % MAX_CURATED_ALBUMS) + 1;
-    const issueNo = String(slot).padStart(2, '0');
+    const hint = MAG_SLOT_HINTS[slot - 1] || { slot, name: `样式 ${slot}` };
+    const no = String(slot).padStart(2, '0');
+    return `<div class="curated-slot-placeholder is-mag-hint-${slot}" data-curated-slot="${slotIndex}" data-mag-slot="${slot}" data-mag-style="mag-${slot}" aria-label="精选样式槽位 ${no}：${esc(hint.name)}，拖动相册至此应用该样式"><span class="curated-slot-inner"><span class="curated-slot-sketch is-sketch-${slot}" aria-hidden="true"><i></i><b></b><em></em></span><span class="curated-slot-meta"><span class="curated-slot-num">${no}</span><span class="curated-slot-name">${esc(hint.name)}</span><span class="curated-slot-tip">拖入应用样式</span></span></span></div>`;
+  }
+
+  // 精选相册 6 槽位杂志封面：信息严格仅保留「相册标题」与「拍摄日期」，删除其余所有无关文字与装饰字符。
+  function curatedCard(album, photoMap, slotIndex, editing = false) {
+    const slot = (slotIndex % MAX_CURATED_ALBUMS) + 1;
+    const hint = MAG_SLOT_HINTS[slot - 1] || { slot, name: `样式 ${slot}` };
     const photos = curatedPhotosFor(album, photoMap);
     const p1 = photos[0] || null;
     const p2 = photos[1] || p1;
     const p3 = photos[2] || p2;
     const dates = formatCuratedDates(album);
     const title = String(album.title || '未命名相册').trim();
-    const rawEng = String(album.english || '').trim();
-    const english = rawEng && rawEng !== 'MONTH GUIDE TEST' ? rawEng : 'XIA0ZHI ARCHIVE';
-    const tags = (album.tags || []).map(t => String(t).replace(/^#+/, '').trim()).filter(Boolean);
-    const count = String(album.photos.length).padStart(2, '0');
     const starred = Boolean(album.starred);
     const hidden = Boolean(album.hidden);
     const hiddenTag = hidden ? '<span class="album-hidden-pill curated-hidden-pill" data-album-hidden-pill>已隐藏</span>' : '';
+    const slotTag = editing ? `<span class="curated-edit-slot-tag" aria-hidden="true">${String(slot).padStart(2, '0')} · ${esc(hint.name)}</span>` : '';
     const badges = cardBadges(album);
 
     let body = '';
     if (slot === 1) {
-      // 风格 1（图 1）：极简白框精装杂志（大字灰褐刊头 + 居中期号/拍摄日期/张数 + 大幅内嵌封面图）
+      // 风格 1：极简白框精装杂志（仅标题 + 拍摄日期 + 大幅内嵌封面图）
       body = `<span class="mag-canvas mag-1">
         <span class="mag1-head">
           <span class="curated-title mag1-title">${esc(title)}</span>
-          <span class="mag1-meta"><span>N° ${slot}</span><i>•</i><span class="curated-date">${esc(dates.dot)}</span><i>•</i><span>${count} P</span></span>
+          ${dates.dot ? `<span class="curated-date mag1-date">${esc(dates.dot)}</span>` : ''}
         </span>
         <span class="mag1-frame">${magPhotoMarkup(p1)}</span>
       </span>`;
     } else if (slot === 2) {
-      // 风格 2（图 2）：暖米色美术馆海报风（顶底细线 + 衬线大标题 + 左栏留白/右栏竖图 + 线框日期印章）
+      // 风格 2：暖米色美术馆海报风（顶底细线 + 衬线大标题 + 左栏留白/右栏竖图 + 线框拍摄日期）
       body = `<span class="mag-canvas mag-2">
-        <span class="mag2-top">/ XIA0ZHI ARCHIVE /</span>
+        <span class="mag2-rule-top" aria-hidden="true"></span>
         <span class="mag2-head">
-          <span class="mag2-sub">${esc(english)}</span>
           <span class="curated-title mag2-title">${esc(title)}</span>
         </span>
         <span class="mag2-body">
-          <span class="mag2-aside">
-            <span class="mag2-desc" aria-hidden="true"></span>
-            <span class="mag2-tag">NO.${issueNo}</span>
-          </span>
+          <span class="mag2-aside" aria-hidden="true"></span>
           <span class="mag2-frame">${magPhotoMarkup(p1)}</span>
         </span>
         <span class="mag2-foot">
-          <span class="curated-date mag2-date-box">${esc(dates.dot)}</span>
-          <span class="mag2-colophon">${count} PHOTOS<br>IN ARCHIVE</span>
+          ${dates.dot ? `<span class="curated-date mag2-date-box">${esc(dates.dot)}</span>` : ''}
         </span>
       </span>`;
     } else if (slot === 3) {
-      // 风格 3（图 3）：高定白顶杂志（菱形刊徽 + 高对比衬线刊头 + 十字准星留白带 + 下半宽幅主图 + 底部中文拍摄日期）
-      const capLeft = tags[0] ? `#${tags[0]}` : 'XIA0ZHI';
-      const capRight = tags[1] ? `#${tags[1]}` : 'CURATED';
+      // 风格 3：高定白顶对比衬线志（纯图形菱形徽 + 衬线刊头 + 留白带 + 下半宽幅主图 + 底部拍摄日期）
       body = `<span class="mag-canvas mag-3">
         <span class="mag3-top">
-          <span class="mag3-diamond" aria-hidden="true">◆</span>
+          <span class="mag3-diamond" aria-hidden="true"></span>
           <span class="curated-title mag3-title">${esc(title)}</span>
-          <span class="mag3-ears"><span>ISSUE ${issueNo}</span><span>${esc(english)}</span></span>
         </span>
-        <span class="mag3-quote">
-          <span class="mag3-x is-l" aria-hidden="true">×</span>
-          <span class="mag3-x is-r" aria-hidden="true">×</span>
-        </span>
-        <span class="mag3-frame">
-          ${magPhotoMarkup(p1)}
-          <span class="mag3-overlay-bar"><span>${esc(capLeft)}</span><span>${esc(capRight)}</span></span>
-        </span>
+        <span class="mag3-spacer" aria-hidden="true"></span>
+        <span class="mag3-frame">${magPhotoMarkup(p1)}</span>
         <span class="mag3-foot">
-          <span class="curated-date">${esc(dates.cn)}</span>
-          <span class="mag3-credit">—— ${esc(english)}</span>
+          ${dates.cn ? `<span class="curated-date">${esc(dates.cn)}</span>` : ''}
+          <span class="mag3-foot-rule" aria-hidden="true"></span>
         </span>
       </span>`;
     } else if (slot === 4) {
-      // 风格 4（图 4）：瑞士建筑灰底 + 左侧粗黑竖排刊头 + 右侧多图错落拼贴（中段保持纯净留白）
+      // 风格 4：瑞士建筑灰底 + 左侧粗黑竖排标题/拍摄日期 + 右侧多图错落拼贴
       body = `<span class="mag-canvas mag-4">
         <span class="mag4-rail">
-          <span class="mag4-no">NO.${issueNo}</span>
           <span class="curated-title mag4-title">${esc(title)}</span>
           <span class="mag4-rail-line" aria-hidden="true"></span>
-          <span class="curated-date mag4-date">${esc(dates.short)}</span>
+          ${dates.short ? `<span class="curated-date mag4-date">${esc(dates.short)}</span>` : ''}
         </span>
         <span class="mag4-collage">
           <span class="mag4-shot-top">
@@ -730,7 +752,7 @@
             ${p3 ? `<span class="mag4-chip">${magPhotoMarkup(p3)}</span>` : ''}
           </span>
           <span class="mag4-mid">
-            <span class="mag4-dot" aria-hidden="true">●</span>
+            <span class="mag4-dot" aria-hidden="true"></span>
           </span>
           <span class="mag4-shot-bottom">
             <span class="mag4-strip">${magPhotoMarkup(p3)}</span>
@@ -739,12 +761,7 @@
         </span>
       </span>`;
     } else if (slot === 5) {
-      // 风格 5（图 5）：潮流生活志（左上红旗黑标 + 右上圆圈期号与日期 + 亮黄叠加字 + 左侧黑条标签 + 右侧竖条码）
-      const words = english.replace(/[^A-Za-z0-9\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
-      const topWord = (words[0] || 'PHOTO').slice(0, 8).toUpperCase();
-      const bottomWord = (words[1] || dates.monthAbbr || 'STORY').slice(0, 8).toUpperCase();
-      const ch1 = tags[0] ? `01_${tags[0]}` : '01_ARCHIVE';
-      const ch2 = tags[1] ? `02_${tags[1]}` : `${count} FRAMES`;
+      // 风格 5：潮流生活志（左上红旗黑标 + 右上圆环拍摄日期 + 亮黄线条饰边与条码 + 主图）
       body = `<span class="mag-canvas mag-5">
         <span class="mag5-head">
           <span class="mag5-brand">
@@ -752,45 +769,44 @@
             <span class="curated-title mag5-title">${esc(title)}</span>
           </span>
           <span class="mag5-vol-wrap">
-            <span class="mag5-vol"><i>VOL.</i><b>${issueNo}</b></span>
-            <span class="curated-date mag5-date">${esc(dates.monthYear)}</span>
+            <span class="mag5-ring" aria-hidden="true"></span>
           </span>
         </span>
         <span class="mag5-stage">
+          <span class="mag5-accent-bar is-top" aria-hidden="true"></span>
           <span class="mag5-frame">${magPhotoMarkup(p1)}</span>
-          <span class="mag5-yellow mag5-yellow-top" aria-hidden="true">${esc(topWord)}</span>
-          <span class="mag5-yellow mag5-yellow-bot" aria-hidden="true">${esc(bottomWord)}</span>
-          <span class="mag5-chapters">
-            <span>${esc(ch1)}</span>
-            <span>${esc(ch2)}</span>
-          </span>
+          <span class="mag5-accent-bar is-bot" aria-hidden="true"></span>
           ${BARCODE_SVG}
         </span>
-        <span class="mag5-foot">${esc(`${dates.dot} · ${count} PHOTOS`)}</span>
+        ${dates.dot ? `<span class="curated-date mag5-foot">${esc(dates.dot)}</span>` : '<span class="mag5-foot" aria-hidden="true"></span>'}
       </span>`;
     } else {
-      // 风格 6（图 6）：满幅高定时尚封面（顶边猩红大衬线刊头 + 左侧留白与底部拍摄日期）
+      // 风格 6：满幅高定时尚封面（顶边猩红大衬线刊头 + 左下角白色拍摄日期）
       body = `<span class="mag-canvas mag-6">
         <span class="mag6-bg">${magPhotoMarkup(p1)}</span>
         <span class="mag6-scrim" aria-hidden="true"></span>
         <span class="curated-title mag6-title">${esc(title)}</span>
         <span class="mag6-col">
-          <span class="mag6-kicker">ISSUE ${issueNo}<br>${esc(english)}</span>
           <span class="mag6-foot">
-            <span class="curated-date mag6-date">${esc(dates.dot)}</span>
-            <span class="mag6-count">${count} PHOTOS</span>
+            ${dates.dot ? `<span class="curated-date mag6-date">${esc(dates.dot)}</span>` : ''}
           </span>
         </span>
       </span>`;
     }
 
-    return `<a class="album-card curated-card is-mag-${slot}${starred ? ' is-starred' : ''}${hidden ? ' is-hidden-album' : ''}" data-album="${esc(album.id)}" data-curated="true" data-mag-slot="${slot}" data-mag-style="mag-${slot}" data-starred="${starred ? 'true' : 'false'}" data-hidden="${hidden ? 'true' : 'false'}" href="#album/${encodeURIComponent(album.id)}" draggable="false" aria-label="打开精选相册：${esc(title)}，${esc(dates.dot)}，${album.photos.length} 张照片">${hiddenTag}${badges}${body}</a>`;
+    return `<a class="album-card curated-card is-mag-${slot}${starred ? ' is-starred' : ''}${hidden ? ' is-hidden-album' : ''}" data-album="${esc(album.id)}" data-curated="true" data-curated-slot="${slotIndex}" data-mag-slot="${slot}" data-mag-style="mag-${slot}" data-starred="${starred ? 'true' : 'false'}" data-hidden="${hidden ? 'true' : 'false'}" href="#album/${encodeURIComponent(album.id)}" draggable="false" aria-label="打开精选相册：${esc(title)}${dates.dot ? `，${esc(dates.dot)}` : ''}，${album.photos.length} 张照片">${hiddenTag}${slotTag}${badges}${body}</a>`;
   }
 
-  function curatedShelf(albums, photoMap) {
-    const list = sortCurated(albums);
-    if (!list.length) return '';
-    return `<div class="curated-grid" data-curated-grid>${list.map((album, idx) => curatedCard(album, photoMap, idx)).join('')}</div>`;
+  function curatedShelf(albums, photoMap, { editing = document.body.classList.contains('edit-mode') } = {}) {
+    const slots = resolveCuratedSlots(albums);
+    const hasAny = slots.some(Boolean);
+    if (!hasAny) return '';
+    if (editing) {
+      // 编辑模式展示全部 6 个杂志样式槽位（空位渲染占位提示，可拖入应用该位置样式）。
+      return `<div class="curated-grid is-edit-slots" data-curated-grid>${slots.map((album, idx) => (album ? curatedCard(album, photoMap, idx, true) : curatedPlaceholder(idx))).join('')}</div>`;
+    }
+    // 浏览模式收起占位提示，将精选相册按槽位顺序从左到右依次排列，各自保留所选槽位的杂志风格。
+    return `<div class="curated-grid" data-curated-grid>${slots.map((album, idx) => (album ? curatedCard(album, photoMap, idx, false) : '')).join('')}</div>`;
   }
 
   // 胶片暗盒不再另开一行，与普通相册在同一书架行中混排并视为展开相册；每册可单独设置主页折叠/展开，未设置时按同行总数(<3展开、>=3折叠)决定。
@@ -840,39 +856,98 @@
   const observers = new WeakMap();
   const originalOrder = new WeakMap();
 
-  // 首适装箱（First-Fit Row Packing）：在保持原顺序优先的前提下，把后续较窄的相册（含书册与胶片暗盒）补入前排剩余空位。
-  function packRow(row) {
-    if (!row || !row.isConnected || row.classList.contains('is-all-expanded')) return;
-    row.querySelectorAll('.book-row-break').forEach(node => node.remove());
-    if (!originalOrder.has(row)) originalOrder.set(row, [...row.querySelectorAll('.album-book, .film-card')]);
-    const list = originalOrder.get(row).filter(node => node.parentElement === row);
-    if (list.length < 3) return;
+  function clearMobileAdaptiveGap(row) {
+    if (!row) return;
+    row.querySelectorAll('.album-book, .film-card').forEach(node => {
+      node.style.removeProperty('margin-right');
+    });
+  }
+
+  // 手机端未展开相册自适应间距：不采用死板固定间距，按每行实际宽度自动均分剩余空白填满同行。
+  function applyMobileAdaptiveGap(row) {
+    clearMobileAdaptiveGap(row);
+    if (!row || !row.isConnected) return;
+    if (!matchMedia('(max-width: 760px)').matches) return;
+    if (row.classList.contains('is-fanned') || row.classList.contains('is-all-expanded')) return;
+    const list = [...row.querySelectorAll('.album-book, .film-card')];
+    if (list.length < 2 || !list.some(el => el.classList.contains('is-folded'))) return;
     const style = getComputedStyle(row);
     const padL = parseFloat(style.paddingLeft) || 0;
     const padR = parseFloat(style.paddingRight) || 0;
     const avail = Math.floor(row.clientWidth - padL - padR);
     if (avail <= 0) return;
-    const gap = parseFloat(style.columnGap) || 14;
-    const rows = [];
-    for (const item of list) {
-      const w = Math.ceil(item.offsetWidth);
-      let placed = false;
-      for (const bucket of rows) {
-        const needed = bucket.items.length ? bucket.used + gap + w : w;
-        if (needed <= avail) {
-          bucket.used = needed;
-          bucket.items.push(item);
-          placed = true;
-          break;
+    const baseGap = parseFloat(style.columnGap) || 10;
+    const lines = [];
+    let cur = { sumW: 0, items: [] };
+    for (const el of list) {
+      const w = Math.ceil(el.offsetWidth);
+      const needed = cur.items.length ? cur.sumW + baseGap * cur.items.length + w : w;
+      if (cur.items.length && needed > avail) {
+        lines.push(cur);
+        cur = { sumW: w, items: [el] };
+      } else {
+        cur.sumW += w;
+        cur.items.push(el);
+      }
+    }
+    if (cur.items.length) lines.push(cur);
+    let prevExtra = null;
+    lines.forEach((line, idx) => {
+      const k = line.items.length;
+      if (k <= 1) return;
+      const free = avail - line.sumW - baseGap * (k - 1);
+      if (free <= 1) return;
+      const isFullLine = idx < lines.length - 1 || k >= 3 || line.sumW >= avail * 0.52;
+      const extra = isFullLine
+        ? Math.max(0, (free - 1) / (k - 1))
+        : Math.min(prevExtra != null ? prevExtra : 22, Math.max(0, (free - 1) / 2));
+      if (isFullLine) prevExtra = extra;
+      if (extra > 0.25) {
+        const val = `${extra.toFixed(2)}px`;
+        for (let i = 0; i < k - 1; i++) {
+          line.items[i].style.marginRight = val;
         }
       }
-      if (!placed) rows.push({ used: w, items: [item] });
+    });
+  }
+
+  // 首适装箱（First-Fit Row Packing）：在保持原顺序优先的前提下，把后续较窄的相册（含书册与胶片暗盒）补入前排剩余空位。
+  function packRow(row) {
+    if (!row || !row.isConnected || row.classList.contains('is-all-expanded')) return;
+    clearMobileAdaptiveGap(row);
+    row.querySelectorAll('.book-row-break').forEach(node => node.remove());
+    if (!originalOrder.has(row)) originalOrder.set(row, [...row.querySelectorAll('.album-book, .film-card')]);
+    const list = originalOrder.get(row).filter(node => node.parentElement === row);
+    if (list.length >= 3) {
+      const style = getComputedStyle(row);
+      const padL = parseFloat(style.paddingLeft) || 0;
+      const padR = parseFloat(style.paddingRight) || 0;
+      const avail = Math.floor(row.clientWidth - padL - padR);
+      if (avail > 0) {
+        const gap = parseFloat(style.columnGap) || 14;
+        const rows = [];
+        for (const item of list) {
+          const w = Math.ceil(item.offsetWidth);
+          let placed = false;
+          for (const bucket of rows) {
+            const needed = bucket.items.length ? bucket.used + gap + w : w;
+            if (needed <= avail) {
+              bucket.used = needed;
+              bucket.items.push(item);
+              placed = true;
+              break;
+            }
+          }
+          if (!placed) rows.push({ used: w, items: [item] });
+        }
+        const ordered = rows.flatMap(bucket => bucket.items);
+        const current = [...row.querySelectorAll('.album-book, .film-card')];
+        if (ordered.some((node, idx) => current[idx] !== node)) {
+          row.append(...ordered);
+        }
+      }
     }
-    const ordered = rows.flatMap(bucket => bucket.items);
-    const current = [...row.querySelectorAll('.album-book, .film-card')];
-    if (ordered.some((node, idx) => current[idx] !== node)) {
-      row.append(...ordered);
-    }
+    applyMobileAdaptiveGap(row);
   }
 
   const rowControllers = new WeakMap();
@@ -960,6 +1035,7 @@
     }
 
     function clearFanImmediate() {
+      clearMobileAdaptiveGap(row);
       row.querySelectorAll('.book-row-break').forEach(node => node.remove());
       row.classList.remove('is-fanned');
       items().forEach(clearBookFan);
@@ -972,6 +1048,7 @@
       const firstMap = (animate && wasOpen) ? captureSpines(all) : null;
       active = null;
       clearFanImmediate();
+      applyMobileAdaptiveGap(row);
       if (activeController === ctrl) activeController = null;
       if (firstMap) playFlip(all, firstMap);
     }
@@ -1380,6 +1457,7 @@
     shelves,
     curatedShelf,
     sortCurated,
+    resolveCuratedSlots,
     enhance,
     palette,
     thickness: bookThickness,

@@ -453,6 +453,69 @@
       if (album.curated !== undefined && typeof album.curated !== 'boolean') throw Error('精选相册设置无效');
       if (album.curatedOrder !== undefined && (!Number.isInteger(album.curatedOrder) || album.curatedOrder < 0 || album.curatedOrder > 99)) throw Error('精选相册排序无效');
       if (album.hidden !== undefined && typeof album.hidden !== 'boolean') throw Error('相册隐藏设置无效');
+      if (album.defaultView !== undefined && album.defaultView !== 'sheet' && album.defaultView !== 'corridor') throw Error('相册默认展示形式无效');
+      if (album.artBook !== undefined) {
+        if (!album.artBook || typeof album.artBook !== 'object' || Array.isArray(album.artBook)) throw Error('艺术相册数据无效');
+        if (album.artBook.mode === 'corridor') {
+          if (typeof album.artBook.length !== 'number' || !Number.isFinite(album.artBook.length) || album.artBook.length < 1.5 || album.artBook.length > 24) throw Error('艺术走廊长度无效');
+          if (album.artBook.bg !== undefined && (typeof album.artBook.bg !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(album.artBook.bg))) throw Error('艺术走廊背景色无效');
+          if (album.artBook.bgZones !== undefined) {
+            if (!Array.isArray(album.artBook.bgZones) || album.artBook.bgZones.length > 24) throw Error('艺术走廊展区数量无效');
+            for (const zone of album.artBook.bgZones) {
+              if (!zone || typeof zone !== 'object' || Array.isArray(zone) || !zone.id || typeof zone.id !== 'string') throw Error('艺术走廊展区数据无效');
+              if (typeof zone.x !== 'number' || !Number.isFinite(zone.x) || zone.x < -20 || zone.x > 2500) throw Error('艺术走廊展区位置无效');
+              if (typeof zone.w !== 'number' || !Number.isFinite(zone.w) || zone.w < 2 || zone.w > 2500) throw Error('艺术走廊展区宽度无效');
+              if (typeof zone.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(zone.color)) throw Error('艺术走廊展区颜色无效');
+            }
+          }
+          if (album.artBook.hiddenMeta !== undefined) {
+            if (!Array.isArray(album.artBook.hiddenMeta) || album.artBook.hiddenMeta.length > 4 || album.artBook.hiddenMeta.some(k => !['title', 'desc', 'count', 'date'].includes(k))) throw Error('艺术走廊隐藏文本配置无效');
+          }
+          if (!Array.isArray(album.artBook.items) || album.artBook.items.length > 180) throw Error('艺术走廊元素数量无效');
+          for (const item of album.artBook.items) {
+            if (!item || typeof item !== 'object' || Array.isArray(item) || !item.id || typeof item.id !== 'string') throw Error('艺术走廊元素数据无效');
+            if (item.type !== 'photo' && item.type !== 'text') throw Error('艺术走廊元素类型无效');
+            if (typeof item.x !== 'number' || !Number.isFinite(item.x) || item.x < -20 || item.x > 2500) throw Error('艺术走廊元素坐标无效');
+            if (typeof item.y !== 'number' || !Number.isFinite(item.y) || item.y < -20 || item.y > 120) throw Error('艺术走廊元素坐标无效');
+            if (typeof item.w !== 'number' || !Number.isFinite(item.w) || item.w < 2 || item.w > 400) throw Error('艺术走廊元素尺寸无效');
+            if (typeof item.h !== 'number' || !Number.isFinite(item.h) || item.h < 2 || item.h > 120) throw Error('艺术走廊元素尺寸无效');
+            if (item.z !== undefined && (!Number.isInteger(item.z) || item.z < 0 || item.z > 999)) throw Error('艺术走廊元素层级无效');
+            if (item.type === 'photo') {
+              if (!item.photoId || typeof item.photoId !== 'string' || !photos.has(item.photoId)) throw Error('艺术走廊照片引用无效');
+            } else {
+              if (typeof item.text !== 'string' || item.text.length > 2000) throw Error('艺术走廊文本内容无效');
+              if (item.metaKey !== undefined && !['title', 'desc', 'count', 'date'].includes(item.metaKey)) throw Error('艺术走廊元文本类型无效');
+              if (item.fontSize !== undefined && (typeof item.fontSize !== 'number' || !Number.isFinite(item.fontSize) || item.fontSize < 0.8 || item.fontSize > 28)) throw Error('艺术走廊字号无效');
+              if (item.align !== undefined && !['left', 'center', 'right'].includes(item.align)) throw Error('艺术走廊对齐方式无效');
+              if (item.color !== undefined && (typeof item.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(item.color))) throw Error('艺术走廊文字颜色无效');
+            }
+          }
+        } else {
+          if (!Array.isArray(album.artBook.pages) || album.artBook.pages.length < 1 || album.artBook.pages.length > 40) throw Error('艺术相册页数无效');
+          for (const page of album.artBook.pages) {
+            if (!page || typeof page !== 'object' || Array.isArray(page)) throw Error('艺术相册页面数据无效');
+            if (page.bg !== undefined && (typeof page.bg !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(page.bg))) throw Error('艺术相册背景色无效');
+            if (!Array.isArray(page.items) || page.items.length > 60) throw Error('艺术相册页面元素数量无效');
+            for (const item of page.items) {
+              if (!item || typeof item !== 'object' || Array.isArray(item) || !item.id || typeof item.id !== 'string') throw Error('艺术相册元素数据无效');
+              if (item.type !== 'photo' && item.type !== 'text') throw Error('艺术相册元素类型无效');
+              if (typeof item.x !== 'number' || !Number.isFinite(item.x) || item.x < -20 || item.x > 120) throw Error('艺术相册元素坐标无效');
+              if (typeof item.y !== 'number' || !Number.isFinite(item.y) || item.y < -20 || item.y > 120) throw Error('艺术相册元素坐标无效');
+              if (typeof item.w !== 'number' || !Number.isFinite(item.w) || item.w < 2 || item.w > 120) throw Error('艺术相册元素尺寸无效');
+              if (typeof item.h !== 'number' || !Number.isFinite(item.h) || item.h < 2 || item.h > 120) throw Error('艺术相册元素尺寸无效');
+              if (item.z !== undefined && (!Number.isInteger(item.z) || item.z < 0 || item.z > 999)) throw Error('艺术相册元素层级无效');
+              if (item.type === 'photo') {
+                if (!item.photoId || typeof item.photoId !== 'string' || !photos.has(item.photoId)) throw Error('艺术相册照片引用无效');
+              } else {
+                if (typeof item.text !== 'string' || item.text.length > 2000) throw Error('艺术相册文本内容无效');
+                if (item.fontSize !== undefined && (typeof item.fontSize !== 'number' || !Number.isFinite(item.fontSize) || item.fontSize < 1 || item.fontSize > 20)) throw Error('艺术相册字号无效');
+                if (item.align !== undefined && !['left', 'center', 'right'].includes(item.align)) throw Error('艺术相册对齐方式无效');
+                if (item.color !== undefined && (typeof item.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(item.color))) throw Error('艺术相册文字颜色无效');
+              }
+            }
+          }
+        }
+      }
       albums.add(album.id);
     }
     if (value.albums.filter(album => album.curated === true).length > 6) throw Error('精选相册最多只能设置 6 本');

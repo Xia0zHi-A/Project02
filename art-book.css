@@ -1,0 +1,1104 @@
+/* ==========================================================================
+   1. 顶栏模式胶囊左侧：长方形「艺术走廊」切换按钮
+   ========================================================================== */
+.art-mode-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  height: 38px;
+  padding: 0 15px;
+  border: 1px solid var(--faint);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease;
+}
+.art-mode-toggle-label {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+  white-space: nowrap;
+}
+.art-mode-toggle:hover,
+.art-mode-toggle:focus-visible {
+  border-color: var(--muted);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+.art-mode-toggle:active { transform: scale(0.97); }
+.art-mode-toggle[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+.art-mode-toggle .mode-tooltip {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-3px);
+  opacity: 0;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: 10px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  color: var(--paper);
+  background: var(--ink);
+  z-index: 30;
+  transition: opacity 150ms ease, transform 150ms ease, visibility 150ms;
+}
+.art-mode-toggle:hover .mode-tooltip,
+.art-mode-toggle:focus-visible .mode-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%);
+}
+@media (max-width: 760px) {
+  .art-mode-toggle {
+    height: 34px;
+    padding: 0 11px;
+    border-radius: 5px;
+  }
+  .art-mode-toggle-label {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-indent: 0.08em;
+  }
+}
+
+/* ==========================================================================
+   2. 艺术模式切换动效：左侧栏向左平移淡出、顶部标题/返回栏向上平移淡出（绝不压缩高度）
+      进入时由 body padding-right 精确补偿消失的滚动条宽度，顶栏 p3 UI 零像素位移
+   ========================================================================== */
+body.art-book-transitioning .sidebar {
+  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+body.art-book-transitioning .album-sheet-heading,
+body.art-book-transitioning .album-sheet-bar,
+body.art-book-transitioning .film-toolbar {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+body.art-book-transitioning [data-album-sheet],
+body.art-book-transitioning [data-film-stage] {
+  transition: opacity 200ms ease, visibility 0ms linear 0ms;
+  will-change: opacity;
+}
+body.art-book-transitioning.art-book-mode [data-album-sheet],
+body.art-book-transitioning.art-book-mode [data-film-stage] {
+  transition: opacity 160ms ease-out, visibility 0ms linear 160ms;
+}
+
+html:has(body.art-book-mode) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+body.art-book-mode {
+  overflow: hidden;
+  padding-right: var(--art-scrollbar-w, 0px);
+}
+body.art-book-mode .sidebar {
+  transform: translate3d(-72px, 0, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+body.art-book-mode .album-sheet-heading,
+body.art-book-mode .album-sheet-bar,
+body.art-book-mode .film-toolbar {
+  transform: translate3d(0, -48px, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+body.art-book-mode [data-album-sheet],
+body.art-book-mode [data-film-stage],
+body.art-book-mode .inline-album-toolbar,
+body.art-book-mode .inline-film-picker,
+body.art-book-mode .inline-cover-picker {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+body.art-book-mode .site-footer {
+  display: none;
+}
+
+/* ==========================================================================
+   3. 艺术展览走廊工作区：固定满屏舞台（零布局重排、零重复淡入屏闪）
+   ========================================================================== */
+.art-book-workspace {
+  position: fixed;
+  top: 84px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 0 18px;
+  gap: 14px;
+  background: transparent;
+  contain: layout style;
+}
+.art-book-workspace.is-entering {
+  animation: art-stage-fade 200ms ease-out 40ms both;
+}
+.art-book-workspace.is-editing {
+  justify-content: flex-start;
+  padding-top: 26px;
+  padding-bottom: 14px;
+  gap: 12px;
+}
+@keyframes art-stage-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ==========================================================================
+   4. 顶部编辑条：左长方形单行照片队列 + 右侧功能区（文本框 + 选择性背景染色）
+   ========================================================================== */
+.art-edit-dock {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  width: min(92vw, 1660px, calc(100vw - 40px));
+  height: 82px;
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 30;
+}
+.art-photo-strip-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--faint);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  overflow: visible;
+  position: relative;
+}
+.art-photo-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 14px;
+  overflow-x: auto;
+  overflow-y: visible;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+.art-strip-thumb {
+  --prox-scale: 1;
+  --prox-lift: 0px;
+  position: relative;
+  flex: 0 0 auto;
+  height: 58px;
+  min-width: 44px;
+  max-width: 112px;
+  padding: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #141516;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-x;
+  transform: translate3d(0, var(--prox-lift), 0) scale(var(--prox-scale));
+  transform-origin: center bottom;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease, border-color 150ms ease;
+  z-index: 1;
+}
+.art-strip-thumb:hover,
+.art-strip-thumb:focus-visible {
+  --prox-scale: 1.16;
+  --prox-lift: -4px;
+  border-color: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.44);
+  z-index: 4;
+}
+.art-strip-thumb img {
+  display: block;
+  height: 100%;
+  width: auto;
+  max-width: none;
+  object-fit: cover;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.art-strip-thumb.is-used::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #87d09c;
+  box-shadow: 0 0 0 1.5px rgba(18, 19, 20, 0.85);
+}
+.art-strip-empty {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  padding: 0 6px;
+}
+
+/* 右侧功能区：文本框拖动添加 + 选择性背景染色 */
+.art-tool-panel {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--faint);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  position: relative;
+}
+.art-tool-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 66px;
+  height: 62px;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.1;
+  white-space: nowrap;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+.art-tool-btn:hover,
+.art-tool-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.42);
+  transform: translateY(-1px);
+}
+.art-tool-btn[data-art-drag-text] {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.art-tool-icon-t {
+  font: 700 18px/1 var(--serif);
+  letter-spacing: 0.04em;
+}
+.art-tool-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  background: var(--tool-bg, #ffffff);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+.art-bg-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 60;
+  width: 262px;
+  padding: 13px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--faint);
+  background: #222426;
+  color: #eeeee9;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.46);
+  display: grid;
+  gap: 10px;
+}
+.art-bg-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: #b7bab6;
+}
+.art-bg-scope {
+  display: inline-flex;
+  gap: 4px;
+}
+.art-bg-scope button {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 10px;
+  color: #b7bab6;
+}
+.art-bg-scope button[aria-pressed='true'] {
+  background: #eeeee9;
+  color: #191a1b;
+  border-color: #eeeee9;
+  font-weight: 500;
+}
+.art-bg-hint {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: #9ba09c;
+}
+.art-bg-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.art-bg-chip {
+  height: 26px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: var(--chip-color);
+  transition: transform 130ms ease, border-color 130ms ease;
+}
+.art-bg-chip:hover { transform: scale(1.08); border-color: #ffffff; }
+.art-bg-chip[aria-pressed='true'] {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+}
+.art-bg-custom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  color: #c7cac6;
+}
+.art-bg-custom input[type='color'] {
+  width: 34px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+.art-bg-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+}
+.art-bg-action-btn {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 10.5px;
+  color: #d6d9d5;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.art-bg-action-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+/* ==========================================================================
+   5. 横向长白艺术展览走廊舞台（纯白美术馆长墙 + 选择性局部染色区）
+   ========================================================================== */
+.art-corridor-stage {
+  --wall-h: clamp(380px, calc(100dvh - 186px), 760px);
+  --u: calc(var(--wall-h) / 100);
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.art-book-workspace.is-editing .art-corridor-stage {
+  --wall-h: clamp(310px, calc(100dvh - 294px), 660px);
+  --u: calc(var(--wall-h) / 100);
+}
+
+.art-corridor-viewport {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overscroll-behavior-x: contain;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.art-corridor-viewport::-webkit-scrollbar {
+  display: none;
+}
+.art-book-workspace:not(.is-editing) .art-corridor-viewport {
+  cursor: grab;
+}
+.art-book-workspace:not(.is-editing) .art-corridor-viewport.is-panning {
+  cursor: grabbing;
+}
+
+.art-corridor-wall {
+  --wall-bg: #ffffff;
+  --wall-ink: #1d1e1c;
+  --wall-muted: rgba(29, 30, 28, 0.56);
+  --wall-rule: rgba(29, 30, 28, 0.18);
+  position: relative;
+  flex: 0 0 auto;
+  height: var(--wall-h);
+  width: calc(var(--wall-length, 4.6) * var(--wall-h));
+  min-width: 100%;
+  background-color: var(--wall-bg);
+  color: var(--wall-ink);
+  border-top: 1px solid rgba(20, 21, 23, 0.06);
+  border-bottom: 1px solid rgba(20, 21, 23, 0.07);
+  box-shadow:
+    0 20px 52px -28px rgba(0, 0, 0, 0.14),
+    0 4px 16px -8px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+  transition: background-color 240ms ease;
+}
+body.night-mode .art-corridor-wall,
+body.edit-mode .art-corridor-wall {
+  border-top-color: rgba(255, 255, 255, 0.08);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 24px 60px -20px rgba(0, 0, 0, 0.52),
+    0 6px 20px -10px rgba(0, 0, 0, 0.34);
+}
+.art-corridor-wall.is-dark-wall {
+  --wall-ink: #f3f2ee;
+  --wall-muted: rgba(243, 242, 238, 0.64);
+  --wall-rule: rgba(243, 242, 238, 0.24);
+}
+.art-corridor-wall.is-drop-hover {
+  box-shadow:
+    inset 0 0 0 2px rgba(59, 130, 246, 0.72),
+    0 20px 52px -28px rgba(0, 0, 0, 0.18);
+}
+
+/* 展墙图层：底层局部背景染色区 -> 展品与文本画布 -> 对齐提示线 */
+.art-zone-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.art-bg-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--zx) * var(--u));
+  width: calc(var(--zw) * var(--u));
+  background-color: var(--zone-bg, #f2ede3);
+  transition: background-color 220ms ease;
+  pointer-events: none;
+}
+.art-book-workspace.is-editing .art-bg-zone {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.art-book-workspace.is-editing .art-bg-zone:hover {
+  box-shadow: inset 0 0 0 1.5px rgba(59, 130, 246, 0.45);
+}
+.art-book-workspace.is-editing .art-bg-zone.is-selected {
+  box-shadow: inset 0 0 0 2px #3b82f6;
+  z-index: 2;
+}
+.art-zone-handle {
+  display: none;
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 44px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1.5px solid #3b82f6;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  cursor: ew-resize;
+  z-index: 4;
+  touch-action: none;
+}
+.art-zone-handle.is-left { left: -5px; }
+.art-zone-handle.is-right { right: -5px; }
+.art-zone-delete {
+  display: none;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(24, 25, 27, 0.82);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  z-index: 5;
+}
+.art-zone-delete svg {
+  width: 10px;
+  height: 10px;
+  stroke: currentColor;
+  stroke-width: 2.2;
+}
+.art-book-workspace.is-editing .art-bg-zone:hover .art-zone-handle,
+.art-book-workspace.is-editing .art-bg-zone.is-selected .art-zone-handle {
+  display: block;
+}
+.art-book-workspace.is-editing .art-bg-zone:hover .art-zone-delete,
+.art-book-workspace.is-editing .art-bg-zone.is-selected .art-zone-delete {
+  display: grid;
+}
+
+.art-wall-canvas {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.art-wall-blank-hint {
+  position: absolute;
+  top: 50%;
+  left: calc(165 * var(--u));
+  transform: translateY(-50%);
+  color: var(--wall-muted);
+  opacity: 0.45;
+  font: 400 calc(2.1 * var(--u)) / 1.7 var(--sans);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   6. 展墙自由排版元素（照片 + 所有文本：相册标题、简介、照片数、拍摄日期、自定义文本框）
+   ========================================================================== */
+.art-item {
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: calc(var(--y) * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+  box-sizing: border-box;
+  z-index: 10;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.art-item.is-photo {
+  overflow: visible;
+}
+.art-item-photo-box {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.05);
+  box-shadow: 0 8px 26px -10px rgba(0, 0, 0, 0.18), 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+.art-item-photo-box img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.art-book-workspace:not(.is-editing) .art-item.is-photo {
+  cursor: zoom-in;
+}
+
+/* 文本元素（自适应浅/深墙面反差） */
+.art-item.is-text {
+  --item-ink: #1d1e1c;
+  --item-muted: rgba(29, 30, 28, 0.56);
+  display: flex;
+  align-items: flex-start;
+}
+.art-item.is-text.is-on-dark {
+  --item-ink: #f3f2ee;
+  --item-muted: rgba(243, 242, 238, 0.66);
+}
+.art-item-text-view,
+.art-item-text-input {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: calc(0.8 * var(--u)) calc(1.1 * var(--u));
+  border: 0;
+  background: transparent;
+  font-family: var(--serif);
+  font-size: calc(var(--art-font, 2.8) * var(--u));
+  line-height: 1.56;
+  letter-spacing: 0.04em;
+  color: var(--art-text-color, var(--item-ink));
+  text-align: var(--art-text-align, left);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.art-item-text-input {
+  resize: none;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+.art-item-text-input::placeholder {
+  color: var(--item-muted);
+  opacity: 0.65;
+}
+
+/* 相册元信息文本排版（标题、简介、照片数量、拍摄日期） */
+.art-item.is-meta .art-item-text-view {
+  overflow: visible;
+  padding: calc(0.4 * var(--u)) calc(0.6 * var(--u));
+}
+.art-item[data-art-meta='title'] .art-item-text-view {
+  font-family: var(--serif);
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: 0.08em;
+  color: var(--art-text-color, var(--item-ink));
+}
+.art-item[data-art-meta='desc'] .art-item-text-view {
+  font-family: var(--serif);
+  font-weight: 400;
+  line-height: 1.85;
+  letter-spacing: 0.03em;
+  color: var(--art-text-color, var(--item-muted));
+}
+.art-item[data-art-meta='count'] .art-item-text-view,
+.art-item[data-art-meta='date'] .art-item-text-view {
+  font-family: var(--sans);
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
+  color: var(--art-text-color, var(--item-muted));
+  white-space: nowrap;
+}
+
+/* 编辑态选中框、右上角删除、右下角等比缩放、顶部迷你排版条 */
+.art-book-workspace.is-editing .art-item {
+  cursor: move;
+  touch-action: none;
+}
+.art-book-workspace.is-editing .art-item.is-text {
+  border: 1px dashed rgba(120, 128, 138, 0.42);
+  border-radius: 3px;
+}
+.art-book-workspace.is-editing .art-item:hover {
+  outline: 1.5px solid rgba(59, 130, 246, 0.55);
+  outline-offset: 1px;
+}
+.art-book-workspace.is-editing .art-item.is-selected {
+  outline: 1.5px solid #3b82f6;
+  outline-offset: 1px;
+  z-index: 45;
+}
+.art-item-role-tag {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: -18px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(59, 130, 246, 0.92);
+  color: #ffffff;
+  font: 500 10px/1.4 var(--sans);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.art-book-workspace.is-editing .art-item.is-meta:hover:not(.is-selected) .art-item-role-tag {
+  display: block;
+}
+.art-item-delete {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  z-index: 48;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  background: #c83e37;
+  color: #ffffff;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.34);
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 140ms ease, transform 140ms ease, background-color 140ms ease;
+}
+.art-item-delete svg {
+  width: 10px;
+  height: 10px;
+  stroke: currentColor;
+  stroke-width: 2.3;
+}
+.art-item-resize {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  z-index: 48;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #1f2937;
+  border: 1.5px solid #3b82f6;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  cursor: nwse-resize;
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+.art-item-resize svg {
+  width: 10px;
+  height: 10px;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.art-book-workspace.is-editing .art-item:hover .art-item-delete,
+.art-book-workspace.is-editing .art-item:hover .art-item-resize,
+.art-book-workspace.is-editing .art-item.is-selected .art-item-delete,
+.art-book-workspace.is-editing .art-item.is-selected .art-item-resize {
+  opacity: 1;
+  transform: scale(1);
+}
+.art-item-delete:hover { background: #dc463e; transform: scale(1.1) !important; }
+.art-item-resize:hover { background: #3b82f6; color: #ffffff; }
+
+/* 文本选中态迷你排版条（字号增减 + 对齐 + 字色） */
+.art-text-mini-bar {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 50;
+  display: none;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: rgba(24, 25, 27, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+  white-space: nowrap;
+}
+.art-item.is-bar-below .art-text-mini-bar {
+  bottom: auto;
+  top: calc(100% + 10px);
+}
+.art-book-workspace.is-editing .art-item.is-text.is-selected .art-text-mini-bar {
+  display: inline-flex;
+}
+.art-text-mini-bar button {
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  color: #cfd2ce;
+}
+.art-text-mini-bar button:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+}
+.art-text-mini-bar button[aria-pressed='true'] {
+  background: #f4f4ef;
+  color: #191a1b;
+  font-weight: 600;
+}
+.art-mini-sep {
+  width: 1px;
+  height: 11px;
+  margin: 0 2px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* 多元素对齐辅助提示线 */
+.art-guide-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+}
+.art-guide-line {
+  position: absolute;
+  background: #3b82f6;
+  box-shadow: 0 0 6px rgba(59, 130, 246, 0.65);
+}
+.art-guide-line.is-v {
+  width: 1px;
+  transform: translateX(-0.5px);
+}
+.art-guide-line.is-h {
+  height: 1px;
+  transform: translateY(-0.5px);
+}
+
+/* 从顶部拖入展墙的跟随预览浮层 */
+.art-drag-ghost {
+  position: fixed;
+  z-index: 110;
+  pointer-events: none;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42), 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+  overflow: hidden;
+  opacity: 0.92;
+  transform: scale(1.03);
+}
+.art-drag-ghost img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.art-drag-ghost.is-text-ghost {
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.95);
+  color: #1d1e1c;
+  border: 1.5px dashed #3b82f6;
+  font: 500 13px/1.4 var(--serif);
+}
+
+/* ==========================================================================
+   7. 底部可拖动进度条：细长横线 + 圆形黑色拖动小球（+ 编辑态展墙长度/保存控制）
+   ========================================================================== */
+.art-corridor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: min(92vw, 1660px, calc(100vw - 40px));
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+.art-scrubber {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(56vw, 680px, calc(100vw - 64px));
+  height: 32px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+.art-book-workspace.is-editing .art-scrubber {
+  width: min(42vw, 500px, 100%);
+  flex: 1 1 260px;
+  max-width: 540px;
+}
+.art-scrubber-track {
+  position: relative;
+  width: 100%;
+  height: 1.5px;
+  border-radius: 999px;
+  background: rgba(17, 18, 19, 0.22);
+  overflow: hidden;
+}
+body.night-mode .art-scrubber-track,
+body.edit-mode .art-scrubber-track {
+  background: rgba(255, 255, 255, 0.28);
+}
+.art-scrubber-fill {
+  position: absolute;
+  inset: 0;
+  background: rgba(17, 18, 19, 0.72);
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
+}
+body.night-mode .art-scrubber-fill,
+body.edit-mode .art-scrubber-fill {
+  background: rgba(255, 255, 255, 0.72);
+}
+.art-scrubber-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #111213;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
+  transform: translate3d(calc(var(--scrub-x, 0px) - 6px), -50%, 0);
+  transition: box-shadow 160ms ease, width 140ms ease, height 140ms ease;
+  will-change: transform;
+  cursor: grab;
+}
+body.night-mode .art-scrubber-thumb,
+body.edit-mode .art-scrubber-thumb {
+  background: #0b0c0d;
+  border: 1.5px solid rgba(255, 255, 255, 0.86);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.art-scrubber:hover .art-scrubber-thumb,
+.art-scrubber:focus-visible .art-scrubber-thumb {
+  box-shadow: 0 0 0 5px rgba(17, 18, 19, 0.12), 0 2px 6px rgba(0, 0, 0, 0.26);
+}
+body.night-mode .art-scrubber:hover .art-scrubber-thumb,
+body.edit-mode .art-scrubber:hover .art-scrubber-thumb,
+body.night-mode .art-scrubber:focus-visible .art-scrubber-thumb,
+body.edit-mode .art-scrubber:focus-visible .art-scrubber-thumb {
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.16), 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.art-scrubber.is-dragging .art-scrubber-thumb {
+  cursor: grabbing;
+  box-shadow: 0 0 0 7px rgba(17, 18, 19, 0.16), 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+body.night-mode .art-scrubber.is-dragging .art-scrubber-thumb,
+body.edit-mode .art-scrubber.is-dragging .art-scrubber-thumb {
+  box-shadow: 0 0 0 7px rgba(255, 255, 255, 0.2), 0 2px 10px rgba(0, 0, 0, 0.56);
+}
+
+.art-edit-ops {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.art-page-op-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--faint);
+  font-size: 11.5px;
+  color: var(--ink);
+  white-space: nowrap;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.art-page-op-btn:hover:not(:disabled) {
+  border-color: var(--muted);
+  background: rgba(255, 255, 255, 0.06);
+}
+.art-page-op-btn[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.56);
+}
+.art-page-op-btn.is-primary {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.art-page-op-btn:disabled { opacity: 0.36; cursor: default; }
+
+/* ==========================================================================
+   8. 手机端（<= 760px）：自适应横向走廊高度、紧凑编辑条与无横向页面溢出
+   ========================================================================== */
+@media (max-width: 760px) {
+  .art-book-workspace {
+    top: 70px;
+    padding: 4px 0 14px;
+    gap: 10px;
+  }
+  .art-book-workspace.is-editing {
+    padding-top: 28px;
+    gap: 8px;
+  }
+  .art-edit-dock {
+    width: calc(100vw - 20px);
+    height: auto;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .art-photo-strip-wrap { height: 64px; }
+  .art-strip-thumb { height: 46px; }
+  .art-tool-panel {
+    height: 50px;
+    padding: 6px 10px;
+    justify-content: space-between;
+  }
+  .art-tool-btn {
+    flex: 1 1 0;
+    flex-direction: row;
+    height: 36px;
+    min-width: 0;
+    gap: 6px;
+  }
+  .art-bg-popover {
+    right: 0;
+    width: min(264px, calc(100vw - 24px));
+  }
+  .art-corridor-stage {
+    --wall-h: clamp(340px, calc(100dvh - 172px), 580px);
+  }
+  .art-book-workspace.is-editing .art-corridor-stage {
+    --wall-h: clamp(260px, calc(100dvh - 318px), 460px);
+  }
+  .art-corridor-footer {
+    width: calc(100vw - 24px);
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 0 4px;
+  }
+  .art-scrubber,
+  .art-book-workspace.is-editing .art-scrubber {
+    width: 100%;
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .art-edit-ops {
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .art-page-op-btn {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art-book-workspace,
+  .art-mode-toggle,
+  .art-strip-thumb,
+  .art-corridor-wall,
+  .art-bg-zone,
+  .art-scrubber-thumb {
+    animation: none !important;
+    transition: none !important;
+  }
+}

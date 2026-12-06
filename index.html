@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="photo-gallery.css" />
     <link rel="stylesheet" href="film-roll.css" />
     <link rel="stylesheet" href="random-camera.css" />
+    <link rel="stylesheet" href="art-book.css" />
     <script src="data.js" defer></script>
     <script src="archive-store.js" defer></script>
     <script src="film-roll.js" defer></script>
@@ -26,6 +27,7 @@
     <script src="gallery-data.js" defer></script>
     <script src="photo-gallery.js" defer></script>
     <script src="random-camera.js" defer></script>
+    <script src="art-book.js" defer></script>
     <script src="script.js" defer></script>
     <script src="editor.js" defer></script>
     <script src="mode-switcher.js" defer></script>
@@ -45,6 +47,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3.5c3.5 0 7.5 12 11 12H21m-4-4 4 4-4 4M3 18h3.5c1.5 0 3.1-2.1 4.5-4.4M13 10.4C14.5 8 16 6 17.5 6H21m-4-4 4 4-4 4" /></svg>
         </button>
         <div class="header-actions">
+          <button type="button" class="art-mode-toggle" data-art-mode-toggle hidden aria-pressed="false" aria-label="艺术走廊">
+            <span class="art-mode-toggle-label">艺术走廊</span>
+            <span class="mode-tooltip">进入艺术走廊</span>
+          </button>
           <div class="mode-switcher" role="group" aria-label="网站模式" data-mode-switcher data-mode="day">
             <span class="mode-scenery" aria-hidden="true"><span class="mode-clouds"></span><span class="mode-stars">· ˚ ·</span></span>
             <span class="mode-indicator" aria-hidden="true"></span>

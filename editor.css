@@ -1353,7 +1353,7 @@ body.edit-mode {
 .edit-mode .film-card .album-hide-badge { top: 2px; right: 80px; width: 22px; height: 22px; }
 .edit-mode .album-hide-badge[aria-disabled='true'] { opacity: .45; pointer-events: none; }
 .edit-mode .curated-hidden-pill { top: 6px; left: 6px; }
-/* 主页编辑模式：精选相册拖拽换位交互态与跟随浮层 */
+/* 主页编辑模式：精选相册 6 槽位占位拖拽交互态与跟随浮层 */
 .edit-mode .curated-card { cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
 .edit-mode .curated-card.is-dragging {
   opacity: 0.24;
@@ -1368,6 +1368,21 @@ body.edit-mode {
   border: 1.5px dashed rgba(246, 246, 242, 0.78);
   pointer-events: none;
 }
+.edit-mode .curated-slot-placeholder.is-drop-target {
+  border-style: solid;
+  border-color: rgba(246, 246, 242, 0.92);
+  background: rgba(246, 246, 242, 0.11);
+  transform: scale(1.025);
+  box-shadow: 0 0 0 2px rgba(246, 246, 242, 0.22);
+}
+.edit-mode .curated-slot-placeholder.is-drop-target .curated-slot-tip {
+  color: #ffffff;
+}
+.edit-mode .curated-card.is-drop-target {
+  outline: 2px solid rgba(246, 246, 242, 0.92);
+  outline-offset: 2px;
+  transform: scale(1.02);
+}
 .curated-drag-ghost {
   position: fixed !important;
   z-index: 95 !important;
@@ -1381,8 +1396,10 @@ body.edit-mode {
 .curated-drag-ghost .album-delete-badge,
 .curated-drag-ghost .album-star-badge,
 .curated-drag-ghost .album-curate-badge,
-.curated-drag-ghost .album-hide-badge { display: none !important; }
+.curated-drag-ghost .album-hide-badge,
+.curated-drag-ghost .curated-edit-slot-tag { display: none !important; }
 @media (max-width: 760px) {
+  .edit-mode .curated-edit-slot-tag { left: 4px; bottom: 4px; height: 16px; padding: 0 5px; font-size: 8px; }
   .edit-mode .curated-card .album-delete-badge,
   .edit-mode .curated-card .album-star-badge,
   .edit-mode .curated-card .album-curate-badge,
@@ -1569,13 +1586,15 @@ body.is-reordering * { cursor: grabbing !important; user-select: none !important
   font-weight: 500;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
 }
-.editor-fold-toggle {
+.editor-fold-toggle,
+.editor-view-toggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
 }
-.editor-fold-toggle::before {
+.editor-fold-toggle::before,
+.editor-view-toggle::before {
   content: '';
   width: 6px;
   height: 6px;
@@ -1583,7 +1602,8 @@ body.is-reordering * { cursor: grabbing !important; user-select: none !important
   background: var(--muted);
   flex-shrink: 0;
 }
-.editor-fold-toggle[aria-pressed='true'] {
+.editor-fold-toggle[aria-pressed='true'],
+.editor-view-toggle[aria-pressed='true'] {
   border-color: var(--muted);
   background: rgba(255, 255, 255, 0.06);
   color: var(--ink);
@@ -1593,6 +1613,12 @@ body.is-reordering * { cursor: grabbing !important; user-select: none !important
 }
 .editor-fold-toggle[aria-pressed='false']::before {
   background: #9bb892;
+}
+.editor-view-toggle[aria-pressed='true']::before {
+  background: #87d09c;
+}
+.editor-view-toggle[aria-pressed='false']::before {
+  background: var(--muted);
 }
 @media (prefers-reduced-motion: reduce) {
   .inline-editor-photo [data-set-cover], .editor-fold-toggle,
