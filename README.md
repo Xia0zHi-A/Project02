@@ -6,25 +6,6 @@
 
 ---
 
-## 界面预览与功能图解
-
-### 1. 主页书架与精选 6 槽杂志展台（`#albums`）
-![主页书架与精选 6 槽杂志展台](doc/images/01-home-bookshelf.png)
-
-### 2. 35mm 胶片暗盒与抽片灯箱（`#album/{id}`）
-![35mm 胶片暗盒与抽片灯箱](doc/images/02-film-roll.png)
-
-### 3. 艺术走廊横向自由策展（Art Corridor）
-![艺术走廊横向自由策展](doc/images/03-art-corridor.png)
-
-### 4. 专业照片详情与 PS 级色彩示波器（`#photo/{id}`）
-![专业照片详情与 PS 级色彩示波器](doc/images/04-photo-detail.png)
-
-### 5. 随机拍立得相机（`#random`）
-![随机拍立得相机](doc/images/05-random-camera.png)
-
----
-
 ## 快速打开与本地运行
 
 直接双击 `index.html` 即可在浏览器中使用（纯原生 HTML / CSS / JavaScript，零外部依赖、零构建步骤）。
@@ -121,3 +102,22 @@ node tests/art-book.browser.cjs         # 艺术走廊横向策展、局部展�
 - [技术架构（ARCHITECTURE.md）](doc/ARCHITECTURE.md) · [功能规格（FEATURES.md）](doc/FEATURES.md) · [设计系统（DESIGN_SYSTEM.md）](doc/DESIGN_SYSTEM.md)
 - [数据与接口（DATA_AND_API.md）](doc/DATA_AND_API.md) · [变更记录（CHANGELOG.md）](doc/CHANGELOG.md) · [技术决策（DECISIONS.md）](doc/DECISIONS.md) · [Bug 台账（BUGS.md）](doc/BUGS.md)
 - [下一阶段：App 封装与多用户私人相册推进计划书（PROJECT_PLAN.md）](doc/PROJECT_PLAN.md)
+
+---
+
+## 界面预览与功能图解
+
+### 1. 主页书架与精选 6 槽杂志展台（`#albums`）
+![主页书架与精选 6 槽杂志展台](doc/images/01-home-bookshelf.png)
+
+### 2. 35mm 胶片暗盒与抽片灯箱（`#album/{id}`）
+![35mm 胶片暗盒与抽片灯箱](doc/images/02-film-roll.png)
+
+### 3. 艺术走廊横向自由策展（Art Corridor）
+![艺术走廊横向自由策展](doc/images/03-art-corridor.png)
+
+### 4. 专业照片详情与 PS 级色彩示波器（`#photo/{id}`）
+![专业照片详情与 PS 级色彩示波器](doc/images/04-photo-detail.png)
+
+### 5. 随机拍立得相机（`#random`）
+![随机拍立得相机](doc/images/05-random-camera.png)
